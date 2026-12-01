@@ -265,7 +265,11 @@ struct LayoutTests {
         let preferences = Preferences.shared
         let originalGlass = preferences.glassyWindow
         let originalFullscreen = preferences.useNativeFullscreen
+        let originalBlur = preferences.glassBlur
+        let originalOpacity = preferences.glassOpacity
         preferences.glassyWindow = false
+        preferences.glassBlur = false
+        preferences.glassOpacity = Preferences.defaultGlassOpacity
         preferences.useNativeFullscreen = false
         let controller = TerminalWindowController()
         let window = try #require(controller.window)
@@ -273,6 +277,8 @@ struct LayoutTests {
             if controller.isFastFullscreen { controller.toggleFullscreen() }
             window.close()
             preferences.glassyWindow = originalGlass
+            preferences.glassBlur = originalBlur
+            preferences.glassOpacity = originalOpacity
             preferences.useNativeFullscreen = originalFullscreen
         }
         controller.newTab()
@@ -297,6 +303,13 @@ struct LayoutTests {
             let glass = try #require(window.contentView as? NSGlassEffectView)
             #expect(glass.contentView === content)
             #expect(glass.style == .clear)
+            preferences.glassBlur = true
+            controller.applyPreferences(.glass)
+            #expect(glass.style == .regular)
+            #expect(window.contentView === glass)
+            preferences.glassBlur = false
+            controller.applyPreferences(.glass)
+            #expect(glass.style == .clear)
         } else {
             #expect(window.contentView is NSVisualEffectView)
         }
@@ -305,6 +318,11 @@ struct LayoutTests {
             #expect(pane.nativeForegroundColor.alphaComponent == 1)
             #expect(!pane.layoutView.isOpaque)
         }
+        preferences.glassOpacity = 0.5
+        controller.applyPreferences(.glass)
+        for pane in controller.tabs.flatMap(\.panes) { #expect(pane.backgroundOpacity == 0.5) }
+        preferences.glassOpacity = Preferences.defaultGlassOpacity
+        controller.applyPreferences(.glass)
         controller.toggleFullscreen()
         #expect(window.backgroundColor == .clear)
         #expect(!window.isOpaque)

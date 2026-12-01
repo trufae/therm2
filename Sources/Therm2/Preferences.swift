@@ -8,6 +8,7 @@ final class Preferences {
     static let maximumBorderMargin: CGFloat = 100
     static let maximumScrollbackLimit = 1_000_000
     private static let defaultScrollbackLimit = 1_000
+    static let defaultGlassOpacity = 0.18
     private let defaults: UserDefaults
     var onChange: ((Change) -> Void)?
 
@@ -34,8 +35,10 @@ final class Preferences {
         set { scrollback.limit = min(Self.maximumScrollbackLimit, max(0, newValue)) }
     }
 
+    /// Opacity of app-drawn backgrounds: the glass tint when glassy, otherwise solid.
+    var backgroundAlpha: CGFloat { glassyWindow ? CGFloat(glassOpacity) : 1 }
     var terminalBackgroundColor: NSColor {
-        backgroundColor.withAlphaComponent(glassyWindow ? 0.18 : 1)
+        backgroundColor.withAlphaComponent(backgroundAlpha)
     }
 
     func backgroundColor(brightness: CGFloat) -> NSColor {
@@ -49,6 +52,22 @@ final class Preferences {
         didSet {
             guard glassyWindow != oldValue else { return }
             defaults.set(glassyWindow, forKey: "glassyWindow")
+            onChange?(.glass)
+        }
+    }
+    /// Keep the glass blurred while the window is focused, instead of clear.
+    var glassBlur: Bool {
+        didSet {
+            guard glassBlur != oldValue else { return }
+            defaults.set(glassBlur, forKey: "glassBlur")
+            onChange?(.glass)
+        }
+    }
+    var glassOpacity: Double {
+        didSet {
+            glassOpacity = glassOpacity.isFinite ? min(1, max(0, glassOpacity)) : oldValue
+            guard glassOpacity != oldValue else { return }
+            defaults.set(glassOpacity, forKey: "glassOpacity")
             onChange?(.glass)
         }
     }
@@ -150,6 +169,9 @@ final class Preferences {
         let limit = (0...Self.maximumScrollbackLimit).contains(storedLimit) ? storedLimit : Self.defaultScrollbackLimit
         scrollback = (unlimited: defaults.bool(forKey: "unlimitedScrollback"), limit: limit)
         glassyWindow = defaults.bool(forKey: "glassyWindow")
+        glassBlur = defaults.bool(forKey: "glassBlur")
+        let opacity = defaults.object(forKey: "glassOpacity") as? Double ?? Self.defaultGlassOpacity
+        glassOpacity = opacity.isFinite && (0...1).contains(opacity) ? opacity : Self.defaultGlassOpacity
         backgroundColor = Self.color(defaults, key: "backgroundColor") ?? .black
         accentColor = Self.color(defaults, key: "separatorColor") ?? NSColor(white: 0.22, alpha: 1)
         fontFamily = defaults.string(forKey: "fontFamily").flatMap { $0.isEmpty ? nil : $0 }
@@ -179,6 +201,8 @@ final class Preferences {
     func reset() {
         scrollback = (unlimited: false, limit: Self.defaultScrollbackLimit)
         glassyWindow = false
+        glassBlur = false
+        glassOpacity = Self.defaultGlassOpacity
         backgroundColor = .black
         accentColor = NSColor(white: 0.22, alpha: 1)
         fontFamily = nil

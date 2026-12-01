@@ -10,6 +10,11 @@ make dmg      # universal release app + DMG and SHA-256 checksum in build/
 make install  # Copy Therm2.app into /Applications
 ```
 
+Without Xcode (Command Line Tools only), run `make noxcode`: it skips the `actool` icon
+step and packs the committed `Resources/Assets.xcassets` PNGs with `iconutil`, so the icon
+has no Liquid Glass variant. `THERM2_NO_XCODE=1` does the same for other targets, such as
+`THERM2_NO_XCODE=1 make install`.
+
 Use `make debug` for a debug app bundle, then attach Xcode or LLDB to the running app.
 The first build downloads dependencies; `Package.resolved` pins the resolution.
 Distribution builds need your own Developer ID signature and notarization.

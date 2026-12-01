@@ -18,7 +18,7 @@ releases page. Disable “Check for updates on startup” in Preferences to turn
 - Find, copy/paste, ⌘+/⌘− to zoom
 - Drop files, folders, screenshots, or images to insert shell-quoted paths
 - Pinch to resize the font right in the terminal
-- Native preferences: colors, font, border margin, glassy window, dimming, start directory
+- Native preferences: colors, font, border margin, glassy window with optional blur and adjustable opacity, dimming, start directory
 - Bundled retro fonts, registered for this app only
 - New tabs and splits inherit the active shell's directory
 - Run a command with `Therm2 -e command [args...]`

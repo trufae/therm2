@@ -316,7 +316,6 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             let effect: NSView
             if #available(macOS 26.0, *) {
                 let glass = NSGlassEffectView(frame: content.frame)
-                glass.style = .clear
                 glass.cornerRadius = isFullscreen ? 0 : 12
                 effect = glass
                 window.contentView = glass
@@ -341,6 +340,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             }
             window.contentView = content
             glassView = nil
+        }
+        if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView {
+            // Clear glass only blurs while the window is inactive; regular always does.
+            glass.style = preferences.glassBlur ? .regular : .clear
         }
         if window.firstResponder !== responder { window.makeFirstResponder(responder) }
         tabBar.needsDisplay = true

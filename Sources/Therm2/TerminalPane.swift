@@ -52,6 +52,11 @@ final class TerminalPane: LocalProcessTerminalView {
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500),
                    font: Preferences.shared.font(size: Self.defaultFontSize), options: options)
         if let command { updateTitle(URL(fileURLWithPath: command.name).lastPathComponent) }
+        // Terminal.app's indigo blues are hard to read on a dark background.
+        var palette = SwiftTerm.Color.terminalAppColors
+        palette[4] = SwiftTerm.Color(red8: 90, green8: 143, blue8: 230)
+        palette[12] = SwiftTerm.Color(red8: 122, green8: 169, blue8: 247)
+        installColors(palette)
         nativeBackgroundColor = Preferences.shared.terminalBackgroundColor
         nativeForegroundColor = NSColor(white: 0.86, alpha: 1)
         caretColor = NSColor(white: 0.86, alpha: 1)

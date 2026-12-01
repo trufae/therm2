@@ -199,6 +199,21 @@ struct RenderingTests {
         #expect(restored.underline == bright.underline)
     }
 
+    @Test func directoryBlueUsesTheSofterPalette() throws {
+        let pane = TerminalPane(directory: NSTemporaryDirectory())
+        pane.feed(text: "\u{1b}[34mA\u{1b}[94mB")
+        let (snapshot, context) = try self.context(pane)
+        let row = try #require(snapshot.rows.first)
+        let text = try #require(pane.textBuilder.buildAttributedString(row: row, absoluteRow: snapshot.firstRow,
+                                                                       context: context).segments.first?.attributedString)
+        func rgb(_ index: Int) throws -> [Int] {
+            let color = try #require(text.attributes(at: index, effectiveRange: nil)[.foregroundColor] as? NSColor)
+            return try components(color).prefix(3).map { Int(($0 * 255).rounded()) }
+        }
+        #expect(try rgb(0) == [90, 143, 230])
+        #expect(try rgb(1) == [122, 169, 247])
+    }
+
     @Test func glassKeepsTextAndExplicitANSIBackgroundsOpaque() throws {
         let preferences = Preferences.shared
         let original = preferences.glassyWindow

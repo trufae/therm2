@@ -13,6 +13,9 @@ struct PreferencesTests {
         let preferences = Preferences(defaults: defaults)
         #expect(!preferences.useNativeFullscreen)
         #expect(!preferences.glassyWindow)
+        #expect(!preferences.glassBlur)
+        #expect(preferences.glassOpacity == 0.18)
+        #expect(preferences.backgroundAlpha == 1)
         #expect(!preferences.unlimitedScrollback)
         #expect(preferences.scrollbackLimit == 1_000)
         #expect(preferences.borderMargin == 0)
@@ -24,6 +27,11 @@ struct PreferencesTests {
         preferences.defaultFontSize = 18
         preferences.borderMargin = 12
         preferences.glassyWindow = true
+        preferences.glassBlur = true
+        preferences.glassOpacity = 7
+        #expect(preferences.glassOpacity == 1)
+        preferences.glassOpacity = 0.4
+        #expect(preferences.backgroundAlpha == 0.4)
         preferences.scrollbackLimit = 25_000
         preferences.unlimitedScrollback = true
         preferences.inactiveTextDimming = 0.5
@@ -41,6 +49,8 @@ struct PreferencesTests {
         #expect(loaded.defaultFontSize == 18)
         #expect(loaded.borderMargin == 12)
         #expect(loaded.glassyWindow)
+        #expect(loaded.glassBlur)
+        #expect(loaded.glassOpacity == 0.4)
         #expect(loaded.unlimitedScrollback)
         #expect(loaded.scrollbackLimit == 25_000)
         #expect(loaded.scrollbackSize == -1)
@@ -58,6 +68,8 @@ struct PreferencesTests {
         #expect(reset.defaultFontSize == 13)
         #expect(reset.borderMargin == 0)
         #expect(!reset.glassyWindow)
+        #expect(!reset.glassBlur)
+        #expect(reset.glassOpacity == 0.18)
         #expect(!reset.unlimitedScrollback)
         #expect(reset.scrollbackSize == 1_000)
         #expect(reset.inactiveTextDimming == 0.3)
@@ -187,10 +199,16 @@ struct PreferencesTests {
         #expect(preferences.useNativeFullscreen)
         #expect(Preferences(defaults: defaults).useNativeFullscreen)
         let glass = try #require(checkboxes.first { $0.title == "Glassy window" })
+        let blur = try #require(checkboxes.first { $0.title == "Always blur glass" })
         #expect(glass.state == .off)
+        #expect(!blur.isEnabled)
         glass.performClick(nil)
         #expect(preferences.glassyWindow)
         #expect(Preferences(defaults: defaults).glassyWindow)
+        #expect(blur.isEnabled)
+        blur.performClick(nil)
+        #expect(preferences.glassBlur)
+        #expect(Preferences(defaults: defaults).glassBlur)
         let updates = try #require(checkboxes.first { $0.title == "Check for updates on startup" })
         #expect(updates.state == .on)
         updates.performClick(nil)
@@ -200,6 +218,8 @@ struct PreferencesTests {
         controller.refresh()
         #expect(nativeFullscreen.state == .off)
         #expect(glass.state == .off)
+        #expect(blur.state == .off)
+        #expect(!blur.isEnabled)
         #expect(updates.state == .on)
         let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
         let dimBackground = try #require((0..<grid.numberOfRows).compactMap {

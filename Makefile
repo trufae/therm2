@@ -1,9 +1,14 @@
 APP     = build/Therm2.app
 DESTDIR = /Applications
-.PHONY: all debug dmg run prepare test icons install uninstall sign clean
+.PHONY: all noxcode debug dmg run prepare test icons install uninstall sign clean
 
 all:
 	./scripts/build.sh release
+
+# Build with only the Command Line Tools (no Xcode): packs the committed icon PNGs.
+# THERM2_NO_XCODE=1 also works with other targets, e.g. `THERM2_NO_XCODE=1 make install`.
+noxcode:
+	THERM2_NO_XCODE=1 ./scripts/build.sh release
 
 debug:
 	./scripts/build.sh debug
