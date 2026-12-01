@@ -206,9 +206,15 @@ struct PreferencesTests {
         #expect(preferences.glassyWindow)
         #expect(Preferences(defaults: defaults).glassyWindow)
         #expect(blur.isEnabled)
-        blur.performClick(nil)
-        #expect(preferences.glassBlur)
-        #expect(Preferences(defaults: defaults).glassBlur)
+        if #available(macOS 26.0, *) {
+            #expect(!blur.isHidden)
+            blur.performClick(nil)
+            #expect(preferences.glassBlur)
+            #expect(Preferences(defaults: defaults).glassBlur)
+        } else {
+            // The fallback effect view always blurs, so the choice is not offered.
+            #expect(blur.isHidden)
+        }
         let updates = try #require(checkboxes.first { $0.title == "Check for updates on startup" })
         #expect(updates.state == .on)
         updates.performClick(nil)

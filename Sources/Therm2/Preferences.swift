@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class Preferences {
     static let shared = Preferences()
-    enum Change { case background, glass, accent, font, fontSize, margin, scrollback, dimming, notch, fullscreen, directory, title, updates }
+    enum Change { case background, glass, glassOpacity, accent, font, fontSize, margin, scrollback, dimming, notch, fullscreen, directory, title, updates }
     enum DirectoryMode: String { case inherit, home }
     static let maximumBorderMargin: CGFloat = 100
     static let maximumScrollbackLimit = 1_000_000
@@ -68,7 +68,7 @@ final class Preferences {
             glassOpacity = glassOpacity.isFinite ? min(1, max(0, glassOpacity)) : oldValue
             guard glassOpacity != oldValue else { return }
             defaults.set(glassOpacity, forKey: "glassOpacity")
-            onChange?(.glass)
+            onChange?(.glassOpacity)
         }
     }
 

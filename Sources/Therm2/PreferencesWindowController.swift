@@ -169,6 +169,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         glassBlur.target = self
         glassBlur.action = #selector(glassBlurChanged)
         glassBlur.toolTip = "Blur what is behind the window even while it is focused. Otherwise the glass is clear until the window loses focus."
+        // Before macOS 26 the fallback effect view always blurs, so there is nothing to choose.
+        if #unavailable(macOS 26.0) { glassBlur.isHidden = true }
         glassOpacity.target = self
         glassOpacity.action = #selector(glassOpacityChanged)
         glassOpacity.isContinuous = true
@@ -250,14 +252,18 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         glassBlur.state = preferences.glassBlur ? .on : .off
         glassOpacity.doubleValue = preferences.glassOpacity * 100
         glassOpacityValue.stringValue = "\(Int((preferences.glassOpacity * 100).rounded()))%"
-        // Blur and opacity only modify the glass, so they follow its checkbox.
+        updateGlassControls()
+        checkForUpdates.state = preferences.checkForUpdatesOnStartup ? .on : .off
+        preview.needsDisplay = true
+    }
+
+    /// Blur and opacity only modify the glass, so they follow its checkbox.
+    private func updateGlassControls() {
         glassBlur.isEnabled = preferences.glassyWindow
         glassOpacity.isEnabled = preferences.glassyWindow
         let glassText: NSColor = preferences.glassyWindow ? .labelColor : .disabledControlTextColor
         glassOpacityLabel.textColor = glassText
         glassOpacityValue.textColor = glassText
-        checkForUpdates.state = preferences.checkForUpdatesOnStartup ? .on : .off
-        preview.needsDisplay = true
     }
 
     private func addFont(_ family: String) {
@@ -313,7 +319,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     @objc private func notchChanged() { preferences.ignoreNotch = notch.state == .on }
     @objc private func nativeFullscreenChanged() { preferences.useNativeFullscreen = nativeFullscreen.state == .on }
     @objc private func emptyTitleChanged() { preferences.emptyWindowTitle = emptyTitle.state == .on }
-    @objc private func glassyWindowChanged() { preferences.glassyWindow = glassyWindow.state == .on; refresh() }
+    @objc private func glassyWindowChanged() { preferences.glassyWindow = glassyWindow.state == .on; updateGlassControls() }
     @objc private func glassBlurChanged() { preferences.glassBlur = glassBlur.state == .on }
     @objc private func glassOpacityChanged() {
         preferences.glassOpacity = glassOpacity.doubleValue.rounded() / 100

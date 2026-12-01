@@ -319,10 +319,12 @@ struct LayoutTests {
             #expect(!pane.layoutView.isOpaque)
         }
         preferences.glassOpacity = 0.5
-        controller.applyPreferences(.glass)
+        controller.applyPreferences(.glassOpacity)
         for pane in controller.tabs.flatMap(\.panes) { #expect(pane.backgroundOpacity == 0.5) }
+        #expect(window.frame == frame)
+        #expect(controller.tabs.flatMap(\.panes).map(\.frame) == paneFrames)
         preferences.glassOpacity = Preferences.defaultGlassOpacity
-        controller.applyPreferences(.glass)
+        controller.applyPreferences(.glassOpacity)
         controller.toggleFullscreen()
         #expect(window.backgroundColor == .clear)
         #expect(!window.isOpaque)

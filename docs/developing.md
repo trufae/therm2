@@ -13,7 +13,9 @@ make install  # Copy Therm2.app into /Applications
 Without Xcode (Command Line Tools only), run `make noxcode`: it skips the `actool` icon
 step and packs the committed `Resources/Assets.xcassets` PNGs with `iconutil`, so the icon
 has no Liquid Glass variant. `THERM2_NO_XCODE=1` does the same for other targets, such as
-`THERM2_NO_XCODE=1 make install`.
+`THERM2_NO_XCODE=1 make install`. The Command Line Tools must still provide Swift 6.2 and
+the macOS 26 SDK or newer: the `#available` checks only guard at run time, so
+`NSGlassEffectView` does not compile against an older SDK.
 
 Use `make debug` for a debug app bundle, then attach Xcode or LLDB to the running app.
 The first build downloads dependencies; `Package.resolved` pins the resolution.

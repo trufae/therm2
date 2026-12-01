@@ -358,6 +358,13 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
                 for pane in tab.panes { pane.setFocused(pane === tab.activePane) }
             }
             layoutContent()
+        case .glassOpacity:
+            // The slider reports every step: repaint the tinted backgrounds without a layout pass.
+            titlebarBackground.layer?.backgroundColor = preferences.terminalBackgroundColor.cgColor
+            for tab in tabs {
+                for pane in tab.panes { pane.setFocused(pane === tab.activePane) }
+            }
+            tabBar.needsDisplay = true
         case .font:
             for pane in tabs.flatMap(\.panes) { pane.font = preferences.font(size: pane.font.pointSize) }
         case .fontSize:

@@ -199,7 +199,7 @@ struct RenderingTests {
         #expect(restored.underline == bright.underline)
     }
 
-    @Test func directoryBlueUsesTheSofterPalette() throws {
+    @Test func ansiBlueAndBrightBlueUseTheSofterPalette() throws {
         let pane = TerminalPane(directory: NSTemporaryDirectory())
         pane.feed(text: "\u{1b}[34mA\u{1b}[94mB")
         let (snapshot, context) = try self.context(pane)

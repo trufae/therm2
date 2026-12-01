@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Preferences.shared.onChange = { [weak self] change in
             guard let self else { return }
             windows.values.forEach { $0.applyPreferences(change) }
+            // The opacity slider updates its own label; skip a full refresh on every step.
+            if case .glassOpacity = change { return }
             preferencesWindow?.refresh()
         }
         buildMenu()
@@ -36,16 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        let item = NSMenuItem(title: "New Window", action: #selector(newWindowFromDock(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: "New Window", action: #selector(newWindow(_:)), keyEquivalent: "")
         item.target = self
         menu.addItem(item)
         return menu
-    }
-
-    @objc private func newWindowFromDock(_ sender: Any?) {
-        openWindow()
-        // The Dock menu does not activate the app, so the window would open behind others.
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -94,6 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func newWindow(_ sender: Any?) {
         openWindow()
+        // The Dock menu does not activate the app, so the window would open behind others.
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func openWindow(command: LaunchCommand? = nil) {
