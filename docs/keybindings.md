@@ -48,6 +48,10 @@ when the size crosses a whole-point step.
 Holding a key repeats it using the system repeat rate and delay; the app disables the
 macOS press-and-hold accent picker, while dead-key composition remains available.
 
+Page Up and Page Down go to the running program, including at a shell prompt. Use
+Shift+Page Up and Shift+Page Down to scroll the local history. Programs that enable
+the Kitty keyboard protocol also receive the shifted keys.
+
 ## Titles
 
 Tabs divide the full width equally, without scrolling. Labels start empty and combine

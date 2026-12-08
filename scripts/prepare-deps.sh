@@ -10,7 +10,7 @@ if [ "$(git -C "$checkout" rev-parse HEAD)" != "$expected" ]; then
     exit 1
 fi
 patches="horizontal-scroll foreground-brightness unlimited-scrollback
-    horizontal-scroll-review link-compatibility release-trimmed-history"
+    horizontal-scroll-review link-compatibility release-trimmed-history page-keys"
 
 # Later patches can change earlier hunks. Recreate the successive trees in a
 # temporary index and find the last one already present in the checkout.

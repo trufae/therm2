@@ -37,6 +37,9 @@ unexpected. A direct `swift build` requires a prepared checkout.
 - OSC 22 pointer shapes take precedence over the link hover cursor. Numeric targets
   such as `vscode:123` keep their URL policy.
   [Patch](../patches/swiftterm-link-compatibility.patch)
+- The macOS keyboard router sends Page Up and Page Down to the running program and
+  reserves Shift+Page Up and Shift+Page Down for local scrollback in legacy mode.
+  [Patch](../patches/swiftterm-page-keys.patch)
 
 Unlimited scrollback grows the history buffer on demand instead of preallocating
 a large fixed limit. Limited mode keeps 0–1,000,000 lines above the visible screen;

@@ -1,0 +1,98 @@
+diff --git a/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift b/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift
+--- a/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift
++++ b/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift
+@@ -145,9 +145,13 @@
+     /// Page Up or Page Down without modifiers: scroll the view, or send the
+     /// key on the alternate screen.
+     func keyboardRouterScrollPage (up: Bool)
++    /// Handles local page scrolling. Return false to encode the key instead.
++    func keyboardRouterScrollPageLocally (up: Bool) -> Bool
+ }
+ 
+ extension TerminalKeyboardHost {
++    /// False: the host has no separate local history binding.
++    public func keyboardRouterScrollPageLocally (up: Bool) -> Bool { false }
+     /// False: Option is Meta only when ``optionAsMetaKey`` is true.
+     public var optionAsMetaKeyForFunctionalKeys: Bool { false }
+     /// Both: the two Option keys are Meta when ``optionAsMetaKey`` is true.
+@@ -329,8 +333,6 @@
+         host.keyboardRouterKeyDown(event)
+         let eventFlags = event.modifierFlags
+ 
+-        let applicationCursor = modes.applicationCursor
+-
+         let isOptionAsMetaShortcut = eventFlags.contains([.option, .command])
+             && event.charactersIgnoringModifiers == "o"
+         if !keyboardEnhancementFlags.isEmpty,
+@@ -363,10 +365,15 @@
+             return
+         }
+ 
++        let functionKey = functionalKey(from: event)
++        let isPageKey = functionKey == .pageUp || functionKey == .pageDown
++
++        // Fn-arrow can produce a Page Up or Page Down character with an arrow key code.
+         // Apply the macOS Option-arrow bindings before the legacy encoder.
+         // These bindings do not depend on the Option-as-Meta text setting.
+         // An application that enables the Kitty protocol gets the full key.
+         if keyboardEnhancementFlags.isEmpty,
++           !isPageKey,
+            eventFlags.intersection([.shift, .control, .option, .command]) == .option {
+             switch event.keyCode {
+             case UInt16(kVK_LeftArrow):
+@@ -390,16 +397,14 @@
+ 
+         if keyboardEnhancementFlags.isEmpty,
+            !eventFlags.contains(.command),
+-           (!eventFlags.contains(.option) || optionIsMeta(for: event)),
+-           let functionKey = functionalKey(from: event) {
++           let functionKey,
++           isPageKey || !eventFlags.contains(.option) || optionIsMeta(for: event) {
++            if isPageKey,
++               eventFlags.intersection([.shift, .control, .option]) == .shift,
++               host.keyboardRouterScrollPageLocally(up: functionKey == .pageUp) {
++                return
++            }
+             let modifiers = kittyModifiers(from: event, includeOption: optionIsMeta(for: event))
+-            let isUnmodifiedPageKey = (functionKey == .pageUp || functionKey == .pageDown)
+-                && modifiers.intersection([.shift, .alt, .ctrl]).isEmpty
+-                && !applicationCursor
+-            if isUnmodifiedPageKey {
+-                host.keyboardRouterScrollPage(up: functionKey == .pageUp)
+-                return
+-            }
+             let keyEvent = KittyKeyEvent(key: .functional(functionKey),
+                                          modifiers: modifiers,
+                                          eventType: event.isARepeat ? .repeatPress : .press,
+@@ -426,7 +431,7 @@
+             let repeatEventType: KittyKeyboardEventType = (event.isARepeat && wantsEvents) ? .repeatPress : .press
+             let textEventType: KittyKeyboardEventType = (event.isARepeat && wantsEvents && wantsAllKeys) ? .repeatPress : .press
+ 
+-            if let functionKey = functionalKey(from: event) {
++            if let functionKey {
+                 let kittyEvent = KittyKeyEvent(key: .functional(functionKey),
+                                                modifiers: kittyModifiers(from: event, includeOption: optionIsMeta(for: event)),
+                                                eventType: repeatEventType,
+diff --git a/Sources/SwiftTerm/Mac/MacTerminalView.swift b/Sources/SwiftTerm/Mac/MacTerminalView.swift
+--- a/Sources/SwiftTerm/Mac/MacTerminalView.swift
++++ b/Sources/SwiftTerm/Mac/MacTerminalView.swift
+@@ -5316,6 +5316,19 @@
+             pageDown()
+         }
+     }
++
++    public func keyboardRouterScrollPageLocally(up: Bool) -> Bool {
++        let rows = withTerminal { terminal in
++            terminal.isDisplayBufferAlternate ? 0 : terminal.rows
++        }
++        guard rows > 0 else { return true }
++        if up {
++            scrollUp(lines: rows)
++        } else {
++            scrollDown(lines: rows)
++        }
++        return true
++    }
+ }
+ 
+ 
