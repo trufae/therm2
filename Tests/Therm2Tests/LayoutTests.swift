@@ -593,7 +593,7 @@ struct LayoutTests {
         #expect(window.firstResponder === pane)
     }
 
-    @Test(arguments: ["@", "\""]) func shiftedNumberShortcutMovesPane(shiftedCharacter: String) throws {
+    @Test(arguments: ["2", "\u{0}"]) func commandControlNumberShortcutMovesPane(character: String) throws {
         let controller = TerminalWindowController()
         let window = try #require(controller.window)
         defer { window.close() }
@@ -603,10 +603,18 @@ struct LayoutTests {
         controller.newTab()
         let destination = try #require(controller.selectedTab)
         controller.selectTab(at: 0)
-        let event = try #require(NSEvent.keyEvent(
+        let oldShortcut = try #require(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [.command, .shift], timestamp: 0,
-            windowNumber: window.windowNumber, context: nil, characters: shiftedCharacter,
-            charactersIgnoringModifiers: shiftedCharacter, isARepeat: false, keyCode: 19))
+            windowNumber: window.windowNumber, context: nil, characters: "@",
+            charactersIgnoringModifiers: "@", isARepeat: false, keyCode: 19))
+        #expect(!window.performKeyEquivalent(with: oldShortcut))
+        #expect(controller.selectedTab === source)
+        #expect(source.activePane === moved)
+
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.command, .control], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: character,
+            charactersIgnoringModifiers: "2", isARepeat: false, keyCode: 19))
 
         #expect(window.performKeyEquivalent(with: event))
         #expect(controller.selectedTab === destination)

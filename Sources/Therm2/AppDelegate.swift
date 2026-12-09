@@ -280,7 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(.separator())
         for number in 1...9 {
             add(window, "Move Pane to Tab \(number)", #selector(movePaneToTab(_:)), "\(number)",
-                [.command, .shift], tag: number - 1)
+                [.command, .control], tag: number - 1)
         }
     }
 }

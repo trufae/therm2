@@ -17,8 +17,8 @@ final class TerminalWindow: NSWindow {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        // Shift+2 produces @ or " depending on the layout, so match the unshifted digit.
-        if modifiers == [.command, .shift],
+        // Control can turn a digit into a control character. Match the digit with Control removed.
+        if modifiers == [.command, .control],
            let key = event.characters(byApplyingModifiers: .command),
            let number = Int(key), (1...9).contains(number),
            let controller = windowController as? TerminalWindowController {

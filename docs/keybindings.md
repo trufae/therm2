@@ -7,7 +7,7 @@
 | ⌘D / ⇧⌘D | Split left–right / top–bottom |
 | ⌘W / ⇧⌘W / ⌥⌘W | Close pane / tab / window |
 | ⌘1…9 | Select tab |
-| ⇧⌘1…9 | Move current pane to that tab, or a new tab if missing |
+| ⌃⌘1…9 | Move current pane to that tab, or a new tab if missing |
 | ⇧⌘[ / ⇧⌘] | Previous / next tab |
 | ⌘J / ⌘K | Next / previous pane within the current tab |
 | ⇧⌘N / ⇧⌘P | Swap current pane with next / previous pane |
