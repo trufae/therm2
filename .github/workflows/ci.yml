@@ -49,11 +49,9 @@ jobs:
         run: make test
 
       - name: Build universal app and DMG
-        if: github.ref_type != 'tag'
         run: make dmg
 
       - name: Upload DMG and checksum
-        if: github.ref_type != 'tag'
         id: upload-dmg
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -65,11 +63,9 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Build universal app for signing
+      - name: Archive universal app for signing
         if: github.ref_type == 'tag'
-        run: |
-          ./scripts/package-dmg.sh --app-only
-          ditto -c -k --keepParent build/Therm2.app build/Therm2.app.zip
+        run: ditto -c -k --keepParent build/Therm2.app build/Therm2.app.zip
 
       - name: Upload app bundle
         if: github.ref_type == 'tag'
@@ -86,6 +82,7 @@ jobs:
     name: Sign and notarize macOS release
     needs: build-and-test
     if: github.ref_type == 'tag'
+    continue-on-error: true
     runs-on: macos-26-intel
     timeout-minutes: 40
     environment: release
@@ -186,8 +183,7 @@ jobs:
     if: >-
       !cancelled() && needs.build-and-test.result == 'success' &&
       github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/main' ||
-        (github.ref_type == 'tag' && needs.macos-sign.result == 'success'))
+      (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -209,6 +205,10 @@ jobs:
       - name: Verify checksum
         working-directory: dist
         run: sha256sum --check "Therm2-$APP_VERSION-universal.dmg.sha256"
+
+      - name: Report unsigned release fallback
+        if: github.ref_type == 'tag' && needs.macos-sign.outputs.artifact-id == ''
+        run: echo '::warning::Signed and notarized DMG unavailable. Publishing the unsigned DMG with the ad-hoc-signed app.'
 
       - name: Publish versioned release
         if: startsWith(github.ref, 'refs/tags/')

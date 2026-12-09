@@ -94,11 +94,11 @@ make dmg             # build/Therm2-0.2.0-universal.dmg and .dmg.sha256
 ```
 
 Setting the current version again leaves the build number unchanged. Commit the
-version change with the signing workflow in place, then push a tag matching the
-numeric version printed by `./version.sh` exactly. CI tests the app and builds a
-universal bundle, signs the app and DMG with Developer ID, then notarizes and
-staples the DMG before generating its checksum. Publication requires all of
-these steps to succeed.
+version change, then push a tag matching the numeric version printed by
+`./version.sh` exactly. CI tests the app and builds a universal DMG containing
+an ad-hoc-signed app. When Developer ID signing and notarization succeed, CI
+publishes the signed, stapled DMG with its checksum. If Apple credentials are
+missing or the signing job fails, CI publishes the original DMG and its checksum.
 
 Branch and pull request builds use `make dmg` to produce an ad-hoc-signed app
 in a DMG. Successful `main` builds update the continuous prerelease. CI keeps
