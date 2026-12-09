@@ -68,6 +68,7 @@ final class TerminalPane: LocalProcessTerminalView {
         selectedTextForegroundColor = .white
         // Let the keyboard layout compose Option characters (e.g. Spanish ⌥º → \).
         optionAsMetaKey = false
+        optionAsMetaKeyForFunctionalKeys = true
         suspendsRenderingWhenNotVisible = true
         setAccessibilityLabel("Terminal")
         registerForDraggedTypes(TerminalDrop.pasteboardTypes)

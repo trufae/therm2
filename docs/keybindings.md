@@ -36,9 +36,15 @@ active pane and follows it there, preserving its running session. The source tab
 if it becomes empty. If the requested tab does not exist, one new tab is appended with
 the moved pane. Choosing the current tab does nothing.
 
-Option uses the native keyboard layout, including Spanish ⌥º for `\`, ⌥3 for `#`, and
-dead-key accents. It is not mapped to Meta; use Escape followed by a key for terminal
-Meta combinations.
+Option uses the native keyboard layout for text, including Spanish ⌥º for `\`, ⌥3
+for `#`, and dead-key accents. Use Escape followed by a letter to send Meta with
+that letter. On non-text keys such as Page Up and F5, Option acts as Alt. In
+legacy mode, Option+Left and Option+Right send word movement, and Option+Up and
+Option+Down send the regular cursor keys.
+
+Ctrl+Esc sends the Escape byte in legacy mode. Programs that request
+disambiguation through the Kitty keyboard protocol receive Ctrl+Esc as a
+distinct key.
 
 Pinch over a pane to change its font size. Pinch and ⌘+/⌘− share the same 4–1024 point
 range; ⌘0 restores the default size from Preferences (initially 13 points), and ⌘= also

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Darwin
 import Testing
 @testable import SwiftTerm
@@ -19,6 +20,36 @@ struct ProcessTests {
             }
             try await Task.sleep(for: .milliseconds(20))
         }
+    }
+
+    @Test func focusedTerminalSendsControlEscapeToThePTY() async throws {
+        let command = try #require(try LaunchCommand.parse(["-e", "/bin/sh", "-c", #"""
+            stty raw -echo
+            printf 'LEGACY_READY\r\n'
+            printf 'LEGACY_'
+            od -An -tx1 -N 1 | tr -d '[:space:]'
+            printf '\r\n\033[>1uKITTY_READY\r\n'
+            printf 'KITTY_'
+            od -An -tx1 -N 7 | tr -d '[:space:]'
+            printf '\r\n'
+            read -r line
+            """#]))
+        let controller = TerminalWindowController()
+        let window = try #require(controller.window)
+        defer { window.close() }
+        controller.newTab(command: command)
+        let pane = try #require(controller.selectedTab?.activePane)
+        let escape = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .control, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+            isARepeat: false, keyCode: UInt16(kVK_Escape)))
+
+        try await waitFor("LEGACY_READY", in: pane)
+        window.sendEvent(escape)
+        try await waitFor("LEGACY_1b", in: pane)
+        try await waitFor("KITTY_READY", in: pane)
+        window.sendEvent(escape)
+        try await waitFor("KITTY_1b5b32373b3575", in: pane)
     }
 
     @Test(.enabled(if: MetalTerminalRenderer.shaderLibraryIsAvailable))

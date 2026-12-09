@@ -40,6 +40,9 @@ unexpected. A direct `swift build` requires a prepared checkout.
 - The macOS keyboard router sends Page Up and Page Down to the running program and
   reserves Shift+Page Up and Shift+Page Down for local scrollback in legacy mode.
   [Patch](../patches/swiftterm-page-keys.patch)
+- The router identifies Escape, Return, Tab and Backspace by key code and retains
+  the key identity from the press for Kitty release events.
+  [Patch](../patches/swiftterm-keyboard-routing.patch)
 
 Unlimited scrollback grows the history buffer on demand instead of preallocating
 a large fixed limit. Limited mode keeps 0–1,000,000 lines above the visible screen;

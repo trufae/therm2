@@ -1,0 +1,579 @@
+diff --git a/Sources/SwiftTerm/KittyKeyboardEncoder.swift b/Sources/SwiftTerm/KittyKeyboardEncoder.swift
+--- a/Sources/SwiftTerm/KittyKeyboardEncoder.swift
++++ b/Sources/SwiftTerm/KittyKeyboardEncoder.swift
+@@ -355,7 +355,7 @@
+
+         switch key {
+         case .escape:
+-            if disambiguate {
++            if disambiguate || includeType {
+                 return encodeCsiU(event: event, overrideKeyCode: 27, includeText: false, includeAlternates: includeAlternates, includeEventType: includeEventType, includeLocks: includeLocks)
+             }
+             return legacySpecialKeySequence(for: key, modifiers: event.modifiers, eventType: event.eventType)
+diff --git a/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift b/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift
+--- a/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift
++++ b/Sources/SwiftTerm/Mac/MacKeyboardRouter.swift
+@@ -184,11 +184,9 @@
+     /// The key code of the last key that the input method interpreted
+     /// during a preedit. Cleared by the next key down or by its key up.
+     private var composingKeyCode: UInt16?
+-    private var keysWithReportedPress: Set<UInt16> = []
+-    /// The functional key that each reported press sent. The release sends
+-    /// the same key, because the arrow swap (DECSET 1243) or the paragraph
+-    /// direction can change while the key is held.
+-    private var reportedFunctionalKeys: [UInt16: KittyFunctionalKey] = [:]
++    /// The key identity sent on press, even if the layout or modifiers change
++    /// before AppKit delivers the release.
++    private var reportedKeys: [UInt16: KittyKeyEvent] = [:]
+     private var keyDownCode: UInt16?
+     /// The key whose press AppKit committed as plain text, and that text.
+     /// A repeat of this key sends the text again and does not go to the
+@@ -212,14 +210,14 @@
+     /// and Backspace compose nothing, so they count as functional here, as
+     /// they do in iTerm2. While the input method holds marked text, every key
+     /// belongs to it.
+-    private func optionIsMeta(for event: NSEvent) -> Bool {
++    private func optionIsMeta(for event: NSEvent, functionalKey: KittyFunctionalKey? = nil) -> Bool {
+         if optionAsMetaKey && metaSideIsPressed(event) {
+             return true
+         }
+         guard host?.optionAsMetaKeyForFunctionalKeys == true, !isComposing else {
+             return false
+         }
+-        return textlessKey(for: event) != nil || kittyFunctionalKey(from: event) != nil
++        return (functionalKey ?? kittyFunctionalKey(from: event)) != nil
+     }
+
+     /// Whether the Option key that is down is one that `optionAsMetaSide`
+@@ -254,17 +252,6 @@
+         }
+     }
+
+-    /// Sends Option plus Escape, Enter, Tab or Backspace through the encoder,
+-    /// which applies the Meta prefix (or the kitty Alt modifier), Shift on Tab
+-    /// and the `backspaceSendsControlH` byte the same way it does for the key
+-    /// without Option.
+-    private func sendMetaTextlessKey(_ event: NSEvent, eventType: KittyKeyboardEventType) -> Bool {
+-        guard let key = textlessKey(for: event) else { return false }
+-        return sendKittyFunctionalKey(key,
+-                                      modifiers: kittyModifiers(from: event, includeOption: true),
+-                                      eventType: eventType)
+-    }
+-
+     // MARK: Text input state
+
+     /// Call when the marked text changes; an empty marked text ends the preedit.
+@@ -281,8 +268,7 @@
+
+     /// Call when the view loses focus: releases can be lost then.
+     public func focusLost () {
+-        keysWithReportedPress.removeAll()
+-        reportedFunctionalKeys.removeAll()
++        reportedKeys.removeAll()
+     }
+
+     // MARK: Events
+@@ -309,9 +295,9 @@
+     public func keyDown (_ event: NSEvent) {
+         guard let host else { return }
+         composingKeyCode = nil
++        pendingKittyKeyEvent = nil
+         if !event.isARepeat {
+-            keysWithReportedPress.remove(event.keyCode)
+-            reportedFunctionalKeys.removeValue(forKey: event.keyCode)
++            reportedKeys.removeValue(forKey: event.keyCode)
+             repeatableTextKey = nil
+         }
+         let modes = host.keyboardModes
+@@ -359,7 +345,6 @@
+         // mode. AppKit can commit text or issue a command while it interprets
+         // this event. Do not send the physical key as a second event.
+         if isComposing && !eventFlags.contains(.command) {
+-            pendingKittyKeyEvent = nil
+             composingKeyCode = event.keyCode
+             host.interpretKeyEvents([event])
+             return
+@@ -368,26 +353,21 @@
+         let functionKey = functionalKey(from: event)
+         let isPageKey = functionKey == .pageUp || functionKey == .pageDown
+
+-        // Fn-arrow can produce a Page Up or Page Down character with an arrow key code.
+-        // Apply the macOS Option-arrow bindings before the legacy encoder.
+-        // These bindings do not depend on the Option-as-Meta text setting.
+-        // An application that enables the Kitty protocol gets the full key.
++        // Keep the legacy macOS Option-arrow bindings. Use the logical key so
++        // Fn-arrow can still send Home, End or Page Up/Down.
+         if keyboardEnhancementFlags.isEmpty,
+-           !isPageKey,
+            eventFlags.intersection([.shift, .control, .option, .command]) == .option {
+-            switch event.keyCode {
+-            case UInt16(kVK_LeftArrow):
+-                host.keyboardRouter(send: host.swapsHorizontalArrowKeys
+-                    ? EscapeSequences.emacsForward : EscapeSequences.emacsBack)
++            switch functionKey {
++            case .left:
++                host.keyboardRouter(send: EscapeSequences.emacsBack)
+                 return
+-            case UInt16(kVK_RightArrow):
+-                host.keyboardRouter(send: host.swapsHorizontalArrowKeys
+-                    ? EscapeSequences.emacsBack : EscapeSequences.emacsForward)
++            case .right:
++                host.keyboardRouter(send: EscapeSequences.emacsForward)
+                 return
+-            case UInt16(kVK_UpArrow):
++            case .up:
+                 sendCursorKey(.up)
+                 return
+-            case UInt16(kVK_DownArrow):
++            case .down:
+                 sendCursorKey(.down)
+                 return
+             default:
+@@ -395,142 +375,53 @@
+             }
+         }
+
+-        if keyboardEnhancementFlags.isEmpty,
+-           !eventFlags.contains(.command),
+-           let functionKey,
+-           isPageKey || !eventFlags.contains(.option) || optionIsMeta(for: event) {
+-            if isPageKey,
++        let eventType: KittyKeyboardEventType = event.isARepeat ? .repeatPress : .press
++        if let functionKey, !eventFlags.contains(.command) {
++            if keyboardEnhancementFlags.isEmpty, isPageKey,
+                eventFlags.intersection([.shift, .control, .option]) == .shift,
+                host.keyboardRouterScrollPageLocally(up: functionKey == .pageUp) {
+                 return
+             }
+-            let modifiers = kittyModifiers(from: event, includeOption: optionIsMeta(for: event))
+-            let keyEvent = KittyKeyEvent(key: .functional(functionKey),
+-                                         modifiers: modifiers,
+-                                         eventType: event.isARepeat ? .repeatPress : .press,
+-                                         text: kittyTextForFunctionalKey(functionKey, event: event),
+-                                         shiftedKey: nil,
+-                                         baseLayoutKey: nil,
+-                                         composing: isComposing)
+-            if sendKittyEvent(keyEvent) {
++            sendKittyEvent(kittyFunctionalEvent(functionKey, from: event, eventType: eventType))
++            return
++        }
++
++        if isOptionAsMetaShortcut {
++            host.optionAsMetaKey.toggle()
++            return
++        }
++
++        let meta = eventFlags.contains(.option) && optionIsMeta(for: event)
++        if !keyboardEnhancementFlags.isEmpty {
++            if eventFlags.contains(.control) || meta,
++               let kittyEvent = kittyTextEvent(from: event, eventType: eventType),
++               sendKittyEvent(kittyEvent) {
+                 return
+             }
+-        }
+-
+-        if !keyboardEnhancementFlags.isEmpty {
+-            pendingKittyKeyEvent = nil
+-            if eventFlags.contains([.option, .command]), event.charactersIgnoringModifiers == "o" {
+-                host.optionAsMetaKey.toggle()
+-                // No press was reported for this key, so its release must
+-                // not be reported either.
+-                return
+-            }
+-
+-            let wantsEvents = keyboardEnhancementFlags.contains(.reportEvents)
+-            let wantsAllKeys = keyboardEnhancementFlags.contains(.reportAllKeys)
+-            let repeatEventType: KittyKeyboardEventType = (event.isARepeat && wantsEvents) ? .repeatPress : .press
+-            let textEventType: KittyKeyboardEventType = (event.isARepeat && wantsEvents && wantsAllKeys) ? .repeatPress : .press
+-
+-            if let functionKey {
+-                let kittyEvent = KittyKeyEvent(key: .functional(functionKey),
+-                                               modifiers: kittyModifiers(from: event, includeOption: optionIsMeta(for: event)),
+-                                               eventType: repeatEventType,
+-                                               text: kittyTextForFunctionalKey(functionKey, event: event),
+-                                               shiftedKey: nil,
+-                                               baseLayoutKey: nil,
+-                                               composing: isComposing)
+-                if sendKittyEvent(kittyEvent) {
+-                    return
+-                }
+-            }
+-
+-            if optionIsMeta(for: event) && eventFlags.contains(.option),
+-               sendMetaTextlessKey(event, eventType: repeatEventType) {
+-                return
+-            }
+-
+-            if eventFlags.contains(.control) || (optionIsMeta(for: event) && eventFlags.contains(.option)) {
+-                if let kittyEvent = kittyTextEvent(from: event, eventType: repeatEventType),
+-                   sendKittyEvent(kittyEvent) {
+-                    return
+-                }
+-            }
+-
+-            pendingKittyKeyEvent = PendingKittyKeyEvent(event: event, eventType: textEventType)
++
++            let reportsTextRepeats = keyboardEnhancementFlags.contains([.reportEvents, .reportAllKeys])
++            pendingKittyKeyEvent = PendingKittyKeyEvent(event: event, eventType: reportsTextRepeats ? eventType : .press)
+             if !repeatText(event) {
+                 host.interpretKeyEvents([event])
+             }
+             return
+         }
+
+-        // Handle Option-letter to send the ESC sequence plus the letter as expected by terminals
+-        if eventFlags.contains ([.option, .command]) {
+-            if event.charactersIgnoringModifiers == "o" {
+-                host.optionAsMetaKey.toggle()
+-            }
+-        } else if optionIsMeta(for: event) && eventFlags.contains (.option) {
+-            if sendMetaTextlessKey(event, eventType: event.isARepeat ? .repeatPress : .press) {
+-                return
+-            }
+-            if let rawCharacter = event.charactersIgnoringModifiers {
+-                if let fs = rawCharacter.unicodeScalars.first {
+-                    switch Int (fs.value) {
+-                    case NSLeftArrowFunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.emacsBack)
+-                        return
+-                    case NSRightArrowFunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.emacsForward)
+-                        return
+-                    default: break
+-                    }
++        if eventFlags.contains(.control) {
++            let ch = event.charactersIgnoringModifiers ?? ""
++            let bytes: [UInt8]
++            if event.keyCode == UInt16(kVK_Space) {
++                // AppKit sometimes leaves the characters empty for Control-Space.
++                bytes = [0]
++            } else {
++                var controlBytes = TerminalView.controlBytes(forEventCharacters: ch)
++
++                // Prefer the active layout's translation before guessing from
++                // the standard PC-101 position for non-Latin input sources.
++                if controlBytes.isEmpty,
++                   let scalar = event.characters.flatMap(singleControlScalar) ?? singleControlScalar(in: ch) {
++                    controlBytes = [UInt8(scalar.value)]
+                 }
+-                sendLegacyKey(event, bytes: EscapeSequences.cmdEsc + Array(rawCharacter.utf8))
+-            }
+-            return
+-        } else if eventFlags.contains (.control) {
+-            // Sends the control sequence
+-            // AppKit can report Control-Space with no character, or with NUL,
+-            // instead of the unmodified space. Use the physical Space key so
+-            // that the terminal always sends the NUL byte expected for C-SPC.
+-            if event.keyCode == UInt16(kVK_Space) {
+-                sendLegacyKey(event, bytes: [0])
+-                return
+-            }
+-            if let ch = event.charactersIgnoringModifiers {
+-                if let fs = ch.unicodeScalars.first {
+-                    switch Int (fs.value) {
+-                    case NSLeftArrowFunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.controlLeft)
+-                        return
+-                    case NSRightArrowFunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.controlRight)
+-                        return
+-                    default:
+-                        break
+-                    }
+-                }
+-                var controlBytes = TerminalView.controlBytes(forEventCharacters: ch)
+-
+-                // AppKit supplies the final C0 value for many layouts and
+-                // input methods. On Latin ISO layouts its table is letter
+-                // based rather than positional, so honor it before the
+-                // PC-101 position guess below.
+-                if controlBytes.isEmpty,
+-                   let characters = event.characters,
+-                   let scalar = singleControlScalar(in: characters) {
+-                    if scalar.value == 0x7f {
+-                        // Control-Backspace follows the same setting as Backspace.
+-                        controlBytes = [backspaceKeySendsControlH ? 8 : 0x7f]
+-                    } else {
+-                        controlBytes = [UInt8(scalar.value)]
+-                    }
+-                }
+-
+-                // Non-Latin layouts can map an ASCII key to a Unicode
+-                // character with no Control translation. In that case, use
+-                // the key's standard PC-101 position for the legacy Control
+-                // mapping. Keep the layout character for ASCII layouts such
+-                // as Dvorak.
+                 if controlBytes.isEmpty,
+                    ch.unicodeScalars.count == 1,
+                    let scalar = ch.unicodeScalars.first,
+@@ -538,59 +429,17 @@
+                    let baseLayoutKey = kittyBaseLayoutKey(from: event) {
+                     controlBytes = TerminalView.controlBytes(forEventCharacters: String(baseLayoutKey))
+                 }
+-
+-                if !controlBytes.isEmpty {
+-                    sendLegacyKey(event, bytes: controlBytes)
+-                }
+-                return
+-            }
+-        } else if eventFlags.contains (.function) {
+-            if let str = event.charactersIgnoringModifiers {
+-                if let fs = str.unicodeScalars.first {
+-                    let c = Int (fs.value)
+-                    switch c {
+-                    case NSF1FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [0])
+-                    case NSF2FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [1])
+-                    case NSF3FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [2])
+-                    case NSF4FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [3])
+-                    case NSF5FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [4])
+-                    case NSF6FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [5])
+-                    case NSF7FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [6])
+-                    case NSF8FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [7])
+-                    case NSF9FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [8])
+-                    case NSF10FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [9])
+-                    case NSF11FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [10])
+-                    case NSF12FunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdF [11])
+-                    case NSDeleteFunctionKey:
+-                        host.keyboardRouter(send: EscapeSequences.cmdDelKey)
+-                        //                    case NSUpArrowFunctionKey:
+-                        //                        host.keyboardRouter(send: EscapeSequences.MoveUpNormal)
+-                        //                    case NSDownArrowFunctionKey:
+-                        //                        host.keyboardRouter(send: EscapeSequences.MoveDownNormal)
+-                        //                    case NSLeftArrowFunctionKey:
+-                        //                        host.keyboardRouter(send: EscapeSequences.MoveLeftNormal)
+-                        //                    case NSRightArrowFunctionKey:
+-                    //                        host.keyboardRouter(send: EscapeSequences.MoveRightNormal)
+-                    case NSPageUpFunctionKey:
+-                        host.keyboardRouterScrollPage(up: true)
+-                    case NSPageDownFunctionKey:
+-                        host.keyboardRouterScrollPage(up: false)
+-                    default:
+-                        host.interpretKeyEvents([event])
+-                    }
+-                }
++                bytes = controlBytes
++            }
++            if !bytes.isEmpty {
++                sendLegacyKey(event, bytes: meta ? EscapeSequences.cmdEsc + bytes : bytes)
++            }
++            return
++        }
++
++        if meta {
++            if let text = event.charactersIgnoringModifiers, !text.isEmpty {
++                sendLegacyKey(event, bytes: EscapeSequences.cmdEsc + Array(text.utf8))
+             }
+             return
+         }
+@@ -625,25 +474,19 @@
+         if composingKeyCode == event.keyCode {
+             composingKeyCode = nil
+         }
+-        let hadReportedPress = keysWithReportedPress.remove(event.keyCode) != nil
+-        let pressedKey = reportedFunctionalKeys.removeValue(forKey: event.keyCode)
+-        guard hadReportedPress, let host else { return }
+-        let flags = host.keyboardModes.kittyFlags
+-        // Every key whose press reached the application gets a release,
+-        // including plain text keys.
+-        if flags.contains(.reportEvents),
+-           var kittyEvent = kittyKeyEvent(from: event, eventType: .release, text: nil) {
+-            if let pressedKey, case .functional = kittyEvent.key {
+-                kittyEvent.key = .functional(pressedKey)
+-            }
+-            if !flags.contains(.reportAllKeys),
+-               case .unicode(let codepoint) = kittyEvent.key,
+-               codepoint == 9 || codepoint == 13 || codepoint == 127 {
+-                // Enter/Tab/Backspace only report release events in report-all-keys mode.
+-            } else {
+-                _ = sendKittyEvent(kittyEvent)
+-            }
+-        }
++        guard var release = reportedKeys.removeValue(forKey: event.keyCode),
++              host?.keyboardModes.kittyFlags.contains(.reportEvents) == true else { return }
++        let includeOption: Bool
++        if case .functional(let key) = release.key {
++            includeOption = optionIsMeta(for: event, functionalKey: key)
++        } else {
++            includeOption = optionIsMeta(for: event)
++        }
++        release.modifiers = kittyModifiers(from: event, includeOption: includeOption)
++        release.eventType = .release
++        release.text = nil
++        release.composing = isComposing
++        sendKittyEvent(release)
+     }
+
+     /// Reports modifier keys to programs that asked for all keys. Call the
+@@ -852,16 +695,7 @@
+         } else {
+             kittyEvent = kittyTextEventFromText(text)
+         }
+-        let wasSent = sendKittyEvent(kittyEvent)
+-        if wasSent,
+-           keyboardEnhancementFlags.contains(.reportEvents),
+-           let pendingEvent {
+-            if case .none = kittyEvent.key {
+-                // Committed text has no physical key to release.
+-            } else {
+-                keysWithReportedPress.insert(pendingEvent.event.keyCode)
+-            }
+-        }
++        sendKittyEvent(kittyEvent, keyCode: pendingEvent?.event.keyCode)
+     }
+
+     // MARK: Sending
+@@ -887,7 +721,7 @@
+     }
+
+     @discardableResult
+-    private func sendKittyEvent (_ event: KittyKeyEvent) -> Bool {
++    private func sendKittyEvent (_ event: KittyKeyEvent, keyCode: UInt16? = nil) -> Bool {
+         guard let host else { return false }
+         let modes = host.keyboardModes
+         let encoder = KittyKeyboardEncoder(flags: modes.kittyFlags,
+@@ -899,42 +733,30 @@
+                             bytes: bytes)
+         if encoder.flags.contains(.reportEvents),
+            event.eventType != .release,
+-           let keyCode = keyDownCode {
++           let code = keyCode ?? keyDownCode,
++           reportedKeys[code] == nil {
+             switch event.key {
+             case .none:
++                // Committed text has no physical key to release.
+                 break
+-            case .functional(let key):
+-                keysWithReportedPress.insert(keyCode)
+-                reportedFunctionalKeys[keyCode] = key
+-            default:
+-                keysWithReportedPress.insert(keyCode)
++            case .functional, .unicode:
++                reportedKeys[code] = event
+             }
+         }
+         return true
+     }
+
+     @discardableResult
+-    private func sendKittyFunctionalKey (_ key: KittyFunctionalKey, modifiers: KittyKeyboardModifiers = [],
+-                                         eventType: KittyKeyboardEventType = .press) -> Bool {
+-        guard let host else { return false }
++    private func sendKittyFunctionalKey (_ key: KittyFunctionalKey, modifiers: KittyKeyboardModifiers = []) -> Bool {
+         let event = KittyKeyEvent(key: .functional(horizontal(key)),
+                                   modifiers: modifiers,
+-                                  eventType: eventType,
++                                  eventType: .press,
+                                   text: nil,
+                                   shiftedKey: nil,
+                                   baseLayoutKey: nil,
+                                   composing: isComposing)
+-        guard sendKittyEvent(event) else { return false }
+-        let reportsEvents = host.keyboardModes.kittyFlags.contains(.reportEvents)
+-        if eventType != .release, reportsEvents, let pending = pendingKittyKeyEvent {
+-            keysWithReportedPress.insert(pending.event.keyCode)
+-        }
+-        // The input method forwarded the key that ended the preedit as a
+-        // command. Its press is now reported, so its release must be too.
+-        if let composingKeyCode, reportsEvents {
+-            keysWithReportedPress.insert(composingKeyCode)
+-        }
+-        return true
++        // The input method may send the command after the keyDown call ends.
++        return sendKittyEvent(event, keyCode: pendingKittyKeyEvent?.event.keyCode ?? composingKeyCode)
+     }
+
+     private enum CursorKey {
+@@ -1024,9 +846,9 @@
+         default:
+             break
+         }
+-        guard let chars = event.charactersIgnoringModifiers,
+-              let scalar = chars.unicodeScalars.first else {
+-            return nil
++        guard let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first
++                ?? event.characters?.unicodeScalars.first else {
++            return textlessKey(for: event)
+         }
+         if event.modifierFlags.contains(.numericPad),
+            !Self.regularArrowKeyCodes.contains(event.keyCode) {
+@@ -1155,7 +977,7 @@
+         case NSF35FunctionKey:
+             return .f35
+         default:
+-            return nil
++            return textlessKey(for: event)
+         }
+     }
+
+@@ -1361,18 +1183,23 @@
+                              composing: isComposing)
+     }
+
+-    private func kittyKeyEvent(from event: NSEvent, eventType: KittyKeyboardEventType, text: String? = nil) -> KittyKeyEvent? {
+-        if let functionKey = kittyFunctionalKey(from: event) {
+-            let modifiers = kittyModifiers(from: event, includeOption: optionIsMeta(for: event))
+-            return KittyKeyEvent(key: .functional(functionKey),
+-                                 modifiers: modifiers,
+-                                 eventType: eventType,
+-                                 text: text,
+-                                 shiftedKey: nil,
+-                                 baseLayoutKey: nil,
+-                                 composing: isComposing)
+-        }
+-        return kittyTextEvent(from: event, eventType: eventType, text: text)
++    private func kittyFunctionalEvent(_ key: KittyFunctionalKey, from event: NSEvent,
++                                      eventType: KittyKeyboardEventType) -> KittyKeyEvent {
++        let modifiers = kittyModifiers(from: event, includeOption: optionIsMeta(for: event, functionalKey: key))
++        return KittyKeyEvent(key: .functional(key),
++                             modifiers: modifiers,
++                             eventType: eventType,
++                             text: kittyTextForFunctionalKey(key, event: event),
++                             shiftedKey: nil,
++                             baseLayoutKey: nil,
++                             composing: isComposing)
++    }
++
++    private func kittyKeyEvent(from event: NSEvent, eventType: KittyKeyboardEventType) -> KittyKeyEvent? {
++        if let key = functionalKey(from: event) {
++            return kittyFunctionalEvent(key, from: event, eventType: eventType)
++        }
++        return kittyTextEvent(from: event, eventType: eventType)
+     }
+
+     private func kittyTextEventFromText(_ text: String) -> KittyKeyEvent {
+diff --git a/Sources/SwiftTerm/Mac/MacTerminalView.swift b/Sources/SwiftTerm/Mac/MacTerminalView.swift
+--- a/Sources/SwiftTerm/Mac/MacTerminalView.swift
++++ b/Sources/SwiftTerm/Mac/MacTerminalView.swift
+@@ -2804,18 +2804,8 @@
+     /// off for all views.
+     public var pressAndHoldShowsAccentMenu: Bool = false
+
+-    //
+-    // We capture a handful of keydown events and pre-process those, and then let
+-    // interpretKeyEvents do the rest of the work, that includes text-insertion, and
+-    // keybinding mapping.
+-    //
+-    // That is why we do not handle things like the return key here, instead those are
+-    // handled by doCommand below.
+-    //
+-    // This currently handles the function keys here, but probably should be done in
+-    // doCommand/noop: - but more research needs to take place to figure out the priority
+-    // of those keys.
+-    //
++    // The router encodes functional keys directly and leaves text composition
++    // and editing commands from the input method to AppKit.
+     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+         if keyboardRouter.performKeyEquivalent(event) {
+             return true

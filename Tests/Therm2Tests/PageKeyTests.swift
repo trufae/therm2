@@ -55,7 +55,7 @@ struct PageKeyTests {
         #expect(pane.withTerminal { $0.isCurrentBufferAlternate })
         pane.keyDown(with: try key(NSPageUpFunctionKey, code: kVK_PageUp, modifiers: .shift))
         pane.keyDown(with: try key(NSPageDownFunctionKey, code: kVK_PageDown, modifiers: .shift))
-        #expect(sent.withLock { $0 } == ["\u{1b}[5~", "\u{1b}[6~", "\u{1b}[5~", "\u{1b}[6~", "\u{1b}[5;2~"])
+        #expect(sent.withLock { $0 } == ["\u{1b}[5~", "\u{1b}[6~", "\u{1b}[5;3~", "\u{1b}[6;3~", "\u{1b}[5;4~"])
 
         sent.withLock { $0.removeAll() }
         pane.doCommand(by: #selector(NSResponder.scrollPageUp(_:)))
