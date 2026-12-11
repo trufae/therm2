@@ -37,7 +37,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     init(preferences: Preferences = .shared) {
         self.preferences = preferences
         preview = PreferencesPreview(preferences: preferences)
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 540),
+        let panelWidth: CGFloat = 840
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 540),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: panel)
         panel.delegate = self
@@ -168,25 +169,6 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         dimBackground.action = #selector(dimBackgroundChanged)
         dimBackground.toolTip = "For glassy windows, dim inactive pane backgrounds by half the text dimming amount. Opaque panes are dimmed as a whole."
 
-        let grid = NSGridView(views: [
-            [NSTextField(labelWithString: "Background"), background],
-            [NSTextField(labelWithString: "Accent"), accent],
-            [NSGridCell.emptyContentView, showTabBar],
-            [NSTextField(labelWithString: "Tab height"), tabHeightControls],
-            [NSTextField(labelWithString: "Font family"), fontFamily],
-            [NSTextField(labelWithString: "Default font size"), sizeControls],
-            [NSTextField(labelWithString: "Border margin"), marginControls],
-            [NSTextField(labelWithString: "Scrollback history"), historyControls],
-            [NSTextField(labelWithString: "Inactive pane dimming"), dimmingControls],
-            [NSGridCell.emptyContentView, dimBackground],
-            [NSTextField(labelWithString: "New tabs and splits"), directory],
-            [NSTextField(labelWithString: "Shell or command"), shell]
-        ])
-        grid.rowSpacing = 8
-        grid.columnSpacing = 14
-        grid.column(at: 0).xPlacement = .trailing
-        grid.column(at: 1).xPlacement = .leading
-        grid.yPlacement = .center
         notch.target = self
         notch.action = #selector(notchChanged)
         nativeFullscreen.target = self
@@ -207,21 +189,53 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         glassOpacity.isContinuous = true
         glassOpacity.setAccessibilityLabel("Glass opacity percentage")
         glassOpacity.toolTip = "How much of the background color covers the glass. Lower is more transparent."
-        glassOpacity.widthAnchor.constraint(equalToConstant: 180).isActive = true
         glassOpacityValue.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         glassOpacityValue.widthAnchor.constraint(equalToConstant: 34).isActive = true
-        let glassOpacityControls = NSStackView(views: [glassOpacityLabel, glassOpacity, glassOpacityValue])
+        let glassOpacityControls = NSStackView(views: [glassOpacity, glassOpacityValue])
         glassOpacityControls.spacing = 8
+        glassOpacityControls.widthAnchor.constraint(equalToConstant: 220).isActive = true
         metalRendering.target = self
         metalRendering.action = #selector(metalRenderingChanged)
         metalRendering.toolTip = "Switch renderers without restarting terminal sessions. Uses Core Graphics if Metal cannot start."
         checkForUpdates.target = self
         checkForUpdates.action = #selector(checkForUpdatesChanged)
-        let checkboxes = NSStackView(views: [glassyWindow, glassBlur, glassOpacityControls, metalRendering,
-                                           nativeFullscreen, notch, emptyTitle, checkForUpdates])
-        checkboxes.orientation = .vertical
-        checkboxes.alignment = .leading
-        checkboxes.spacing = 8
+
+        let appearanceGrid = Self.settingsGrid([
+            [NSTextField(labelWithString: "Background"), background],
+            [NSTextField(labelWithString: "Accent"), accent],
+            [NSTextField(labelWithString: "Font family"), fontFamily],
+            [NSTextField(labelWithString: "Default font size"), sizeControls],
+            [NSTextField(labelWithString: "Border margin"), marginControls],
+            [NSTextField(labelWithString: "Inactive pane dimming"), dimmingControls],
+            [NSGridCell.emptyContentView, dimBackground],
+            [NSGridCell.emptyContentView, glassyWindow],
+            [NSGridCell.emptyContentView, glassBlur],
+            [glassOpacityLabel, glassOpacityControls]
+        ])
+        let sessionGrid = Self.settingsGrid([
+            [NSGridCell.emptyContentView, showTabBar],
+            [NSTextField(labelWithString: "Tab height"), tabHeightControls],
+            [NSTextField(labelWithString: "New tabs and splits"), directory],
+            [NSTextField(labelWithString: "Shell or command"), shell],
+            [NSTextField(labelWithString: "Scrollback history"), historyControls]
+        ])
+        let appearanceColumn = NSStackView(views: [Self.sectionHeading("Appearance"), appearanceGrid])
+        appearanceColumn.orientation = .vertical
+        appearanceColumn.alignment = .leading
+        appearanceColumn.spacing = 8
+        let sessionColumn = NSStackView(views: [
+            Self.sectionHeading("Tabs and Sessions"), sessionGrid, Self.sectionHeading("Window and App"),
+            nativeFullscreen, notch, emptyTitle, metalRendering, checkForUpdates
+        ])
+        sessionColumn.orientation = .vertical
+        sessionColumn.alignment = .leading
+        sessionColumn.spacing = 8
+        sessionColumn.setCustomSpacing(16, after: sessionGrid)
+        let columns = NSStackView(views: [appearanceColumn, sessionColumn])
+        columns.alignment = .top
+        columns.distribution = .fillEqually
+        columns.spacing = 24
+
         let previewLabel = NSTextField(labelWithString: "Preview · Default size (⌘0)")
         previewLabel.font = .systemFont(ofSize: 11)
         previewLabel.textColor = .secondaryLabelColor
@@ -239,7 +253,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         saved.textColor = .secondaryLabelColor
         let footer = NSStackView(views: [saved, reset])
         footer.spacing = 24
-        let stack = NSStackView(views: [grid, checkboxes, previewStack, footer])
+        let stack = NSStackView(views: [columns, previewStack, footer])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 14
@@ -251,14 +265,31 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
             stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+            columns.widthAnchor.constraint(equalTo: stack.widthAnchor),
             previewStack.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
         refresh()
-        panel.setContentSize(NSSize(width: 480, height: stack.fittingSize.height + 40))
+        panel.setContentSize(NSSize(width: panelWidth, height: stack.fittingSize.height + 40))
         panel.center()
     }
 
     required init?(coder: NSCoder) { fatalError("Use init(preferences:)") }
+
+    private static func sectionHeading(_ title: String) -> NSTextField {
+        let heading = NSTextField(labelWithString: title)
+        heading.font = .systemFont(ofSize: 13, weight: .semibold)
+        return heading
+    }
+
+    private static func settingsGrid(_ rows: [[NSView]]) -> NSGridView {
+        let grid = NSGridView(views: rows)
+        grid.rowSpacing = 8
+        grid.columnSpacing = 14
+        grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 1).xPlacement = .leading
+        grid.yPlacement = .center
+        return grid
+    }
 
     func windowWillClose(_ notification: Notification) {
         // Text typed but not confirmed with Return would otherwise be lost with the window.

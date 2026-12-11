@@ -6,6 +6,10 @@ import Testing
 struct PreferencesTests {
     init() { _ = NSApplication.shared }
 
+    private func descendants(in view: NSView) -> [NSView] {
+        view.subviews.flatMap { [$0] + descendants(in: $0) }
+    }
+
     @Test func metalDefaultsOnAndLaunchOverrideRespectsSavedChoiceOnNextLaunch() throws {
         let domain = "Therm2Tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: domain))
@@ -227,16 +231,27 @@ struct PreferencesTests {
         for view in stack.arrangedSubviews {
             #expect(stack.bounds.contains(view.frame))
         }
-        let checkboxes = stack.arrangedSubviews.compactMap { $0 as? NSStackView }
-            .flatMap(\.arrangedSubviews).compactMap { $0 as? NSButton }
+        let columns = try #require(stack.arrangedSubviews.first as? NSStackView)
+        try #require(columns.arrangedSubviews.count == 2)
+        let appearanceColumn = try #require(columns.arrangedSubviews[0] as? NSStackView)
+        let sessionColumn = try #require(columns.arrangedSubviews[1] as? NSStackView)
+        #expect(appearanceColumn.frame.maxX < sessionColumn.frame.minX)
+        #expect(appearanceColumn.frame.maxY == sessionColumn.frame.maxY)
+        for column in [appearanceColumn, sessionColumn] {
+            #expect(columns.bounds.contains(column.frame))
+            for view in column.arrangedSubviews {
+                #expect(column.bounds.contains(view.alignmentRect(forFrame: view.frame)))
+            }
+        }
+        let checkboxes = descendants(in: columns).compactMap { $0 as? NSButton }
         let nativeFullscreen = try #require(checkboxes.first { $0.title == "Use native fullscreen" })
         #expect(nativeFullscreen.state == .off)
         nativeFullscreen.performClick(nil)
         #expect(preferences.useNativeFullscreen)
         #expect(Preferences(defaults: defaults).useNativeFullscreen)
-        let controls = try #require(stack.arrangedSubviews.first as? NSGridView)
-        let shell = try #require((0..<controls.numberOfRows).compactMap {
-            controls.cell(atColumnIndex: 1, rowIndex: $0).contentView as? NSTextField
+        let sessions = try #require(sessionColumn.arrangedSubviews.compactMap { $0 as? NSGridView }.first)
+        let shell = try #require((0..<sessions.numberOfRows).compactMap {
+            sessions.cell(atColumnIndex: 1, rowIndex: $0).contentView as? NSTextField
         }.first { $0.accessibilityLabel() == "Shell or command" })
         #expect(shell.stringValue.isEmpty)
         #expect(shell.placeholderString?.hasPrefix(StartCommand.loginShell) == true)
@@ -302,10 +317,7 @@ struct PreferencesTests {
         #expect(metalRendering.state == .on)
         #expect(Preferences(defaults: defaults).useMetalRendering)
         #expect(updates.state == .on)
-        let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
-        let dimBackground = try #require((0..<grid.numberOfRows).compactMap {
-            grid.cell(atColumnIndex: 1, rowIndex: $0).contentView as? NSButton
-        }.first { $0.title == "Dim background" })
+        let dimBackground = try #require(checkboxes.first { $0.title == "Dim background" })
         #expect(dimBackground.state == .on)
         var dimmingChanges = 0
         preferences.onChange = { if case .dimming = $0 { dimmingChanges += 1 } }
@@ -314,10 +326,10 @@ struct PreferencesTests {
         #expect(!Preferences(defaults: defaults).dimBackground)
         #expect(preferences.inactiveTextDimming == 0.3)
         #expect(dimmingChanges == 1)
-        let historyRow = try #require((0..<grid.numberOfRows).first {
-            (grid.cell(atColumnIndex: 0, rowIndex: $0).contentView as? NSTextField)?.stringValue == "Scrollback history"
+        let historyRow = try #require((0..<sessions.numberOfRows).first {
+            (sessions.cell(atColumnIndex: 0, rowIndex: $0).contentView as? NSTextField)?.stringValue == "Scrollback history"
         })
-        let history = try #require(grid.cell(atColumnIndex: 1, rowIndex: historyRow).contentView as? NSStackView)
+        let history = try #require(sessions.cell(atColumnIndex: 1, rowIndex: historyRow).contentView as? NSStackView)
         let mode = try #require(history.arrangedSubviews.first as? NSPopUpButton)
         let limit = try #require(history.arrangedSubviews[1] as? NSTextField)
         #expect(limit.isEnabled)
@@ -340,14 +352,14 @@ struct PreferencesTests {
         let previewStack = try #require(stack.arrangedSubviews.compactMap { $0 as? NSStackView }
             .first { $0.arrangedSubviews.contains { $0 is PreferencesPreview } })
         let preview = try #require(previewStack.arrangedSubviews.first { $0 is PreferencesPreview })
-        #expect(preview.frame.width == 440)
+        #expect(preview.frame.width == columns.frame.width)
         #expect(preview.frame.height == 124)
         #expect(preview.layer?.borderWidth == 1)
         let previewTabs = try #require(preview.subviews.first as? TabBar)
-        let heightRow = try #require((0..<grid.numberOfRows).first {
-            (grid.cell(atColumnIndex: 0, rowIndex: $0).contentView as? NSTextField)?.stringValue == "Tab height"
+        let heightRow = try #require((0..<sessions.numberOfRows).first {
+            (sessions.cell(atColumnIndex: 0, rowIndex: $0).contentView as? NSTextField)?.stringValue == "Tab height"
         })
-        let heightControls = try #require(grid.cell(atColumnIndex: 1, rowIndex: heightRow).contentView as? NSStackView)
+        let heightControls = try #require(sessions.cell(atColumnIndex: 1, rowIndex: heightRow).contentView as? NSStackView)
         let height = try #require(heightControls.arrangedSubviews.first as? NSSlider)
         #expect(height.integerValue == 14)
         preview.layoutSubtreeIfNeeded()
@@ -361,9 +373,7 @@ struct PreferencesTests {
         #expect(previewTabs.frame.maxY == preview.bounds.maxY - 1)
         #expect(Preferences(defaults: defaults).tabHeight == 30)
 
-        let showTabs = try #require((0..<grid.numberOfRows).compactMap {
-            grid.cell(atColumnIndex: 1, rowIndex: $0).contentView as? NSButton
-        }.first { $0.title == "Show tab bar" })
+        let showTabs = try #require(checkboxes.first { $0.title == "Show tab bar" })
         #expect(showTabs.state == .on)
         showTabs.performClick(nil)
         preview.layoutSubtreeIfNeeded()
@@ -385,11 +395,8 @@ struct PreferencesTests {
     @Test func closingPreferencesDismissesTheColorPicker() throws {
         let controller = PreferencesWindowController()
         let window = try #require(controller.window)
-        let stack = try #require(window.contentView?.subviews.first as? NSStackView)
-        let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
-        let wells = (0..<grid.numberOfRows).compactMap {
-            grid.cell(atColumnIndex: 1, rowIndex: $0).contentView as? NSColorWell
-        }
+        let content = try #require(window.contentView)
+        let wells = descendants(in: content).compactMap { $0 as? NSColorWell }
         try #require(wells.count == 2)
 
         let picker = NSColorPanel.shared
