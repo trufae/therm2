@@ -66,11 +66,11 @@ final class TabBar: NSView {
     }
 
     func editTab(at index: Int, name: String?, color: TabColor?,
-                 onSave: @escaping (String?, TabColor?) -> Void) {
+                 onChange: @escaping (String?, TabColor?) -> Void) {
         guard buttons.indices.contains(index) else { return }
         editor.close()
         editor.behavior = .transient
-        let controller = TabEditor(name: name, color: color, onSave: onSave) { [weak editor] in editor?.close() }
+        let controller = TabEditor(name: name, color: color, onChange: onChange)
         editor.contentViewController = controller
         editor.contentSize = controller.view.fittingSize
         let button = buttons[index]

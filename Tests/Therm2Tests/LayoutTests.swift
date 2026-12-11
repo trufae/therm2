@@ -888,7 +888,7 @@ struct LayoutTests {
     }
 
     @Test(arguments: [false, true])
-    func tabEditGesturesCustomizeTheClickedTab(commandClick: Bool) throws {
+    func tabEditGesturesApplyChangesToTheClickedTabImmediately(commandClick: Bool) throws {
         let controller = TerminalWindowController()
         let window = try #require(controller.window)
         defer { window.close() }
@@ -919,20 +919,51 @@ struct LayoutTests {
         #expect(controller.selectedTab === selected)
 
         let stack = try #require(popover.contentViewController?.view as? NSStackView)
+        #expect(stack.arrangedSubviews.count == 1)
         let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
         let name = try #require(grid.cell(atColumnIndex: 1, rowIndex: 0).contentView as? NSTextField)
-        let color = try #require(grid.cell(atColumnIndex: 1, rowIndex: 1).contentView as? NSPopUpButton)
-        let actions = try #require(stack.arrangedSubviews.last as? NSStackView)
-        let done = try #require(actions.arrangedSubviews.last as? NSButton)
-        name.window?.makeFirstResponder(nil)
-        name.stringValue = " Build "
-        color.selectItem(withTitle: "Blue")
-        done.performClick(nil)
+        let palette = try #require(grid.cell(atColumnIndex: 1, rowIndex: 1).contentView as? NSStackView)
+        let swatches = palette.arrangedSubviews.compactMap { $0 as? NSButton }
+        let blue = try #require(swatches.first { $0.accessibilityLabel() == "Blue" })
+        let reset = try #require(swatches.first { $0.accessibilityLabel() == "Default Tab Color" })
+
+        func tabBackground() throws -> NSColor {
+            let bitmap = try #require(tabBar.bitmapImageRepForCachingDisplay(in: tabBar.bounds))
+            tabBar.cacheDisplay(in: tabBar.bounds, to: bitmap)
+            return try #require(bitmap.colorAt(x: 4, y: bitmap.pixelsHigh / 2))
+        }
+
+        name.selectText(nil)
+        let fieldEditor = try #require(name.currentEditor() as? NSTextView)
+        fieldEditor.insertText(" Build ", replacementRange: fieldEditor.selectedRange())
+        #expect(edited.customName == "Build")
+        #expect(button.title == "Build")
+
+        let defaultBackground = try tabBackground()
+        #expect(reset.state == .on)
+        blue.performClick(nil)
+        #expect(edited.color == .blue)
+        #expect(blue.state == .on)
+        #expect(reset.state == .off)
+        #expect(popover.isShown)
+        #expect(try tabBackground() != defaultBackground)
 
         edited.activePane.updateTitle("shell")
-        #expect(edited.customName == "Build")
-        #expect(edited.color == .blue)
         #expect(button.title == "Build")
+        name.selectText(nil)
+        fieldEditor.deleteBackward(nil)
+        #expect(edited.customName == nil)
+        #expect(button.title == "shell")
+        #expect(edited.color == .blue)
+
+        reset.performClick(nil)
+        #expect(edited.color == nil)
+        #expect(reset.state == .on)
+        #expect(popover.isShown)
+        #expect(try tabBackground() == defaultBackground)
+        popover.close()
+        edited.activePane.updateTitle("logs")
+        #expect(button.title == "logs")
         #expect(controller.selectedTab === selected)
     }
 
