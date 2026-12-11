@@ -17,6 +17,12 @@ final class TerminalWindow: NSWindow {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        // Some keyboard layouts require Shift to type a semicolon.
+        if modifiers.subtracting(.shift) == .command, event.charactersIgnoringModifiers == ";",
+           let controller = windowController as? TerminalWindowController, controller.selectedTab != nil {
+            controller.editTab(at: controller.selectedIndex)
+            return true
+        }
         // Control can turn a digit into a control character. Match the digit with Control removed.
         if modifiers == [.command, .control],
            let key = event.characters(byApplyingModifiers: .command),
@@ -134,7 +140,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         selectTab(at: (selectedIndex + delta + tabs.count) % tabs.count)
     }
 
-    private func editTab(at index: Int) {
+    fileprivate func editTab(at index: Int) {
         guard tabs.indices.contains(index) else { return }
         let tab = tabs[index]
         tabBar.editTab(at: index, name: tab.customName, color: tab.color) { [weak self, weak tab] name, color in

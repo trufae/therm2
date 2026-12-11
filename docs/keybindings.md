@@ -7,6 +7,7 @@
 | ⌘D / ⇧⌘D | Split left–right / top–bottom |
 | ⌘W / ⇧⌘W / ⌥⌘W | Close pane / tab / window |
 | ⌘1…9 | Select tab |
+| ⌘; | Open the current tab editor and focus its title field |
 | ⌃⌘1…9 | Move current pane to that tab, or a new tab if missing |
 | ⇧⌘[ / ⇧⌘] | Previous / next tab |
 | ⌘J / ⌘K | Next / previous pane within the current tab |

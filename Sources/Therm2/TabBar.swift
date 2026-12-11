@@ -26,7 +26,7 @@ final class TabBar: NSView {
 
     override var isHidden: Bool {
         didSet {
-            if isHidden, editor.isShown { editor.close() }
+            if isHidden, !oldValue, editor.isShown { editor.close() }
         }
     }
 
@@ -67,14 +67,20 @@ final class TabBar: NSView {
 
     func editTab(at index: Int, name: String?, color: TabColor?,
                  onChange: @escaping (String?, TabColor?) -> Void) {
-        guard buttons.indices.contains(index) else { return }
+        guard buttons.indices.contains(index), let container = superview else { return }
         editor.close()
         editor.behavior = .transient
         let controller = TabEditor(name: name, color: color, onChange: onChange)
         editor.contentViewController = controller
         editor.contentSize = controller.view.fittingSize
-        let button = buttons[index]
-        editor.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+        if isHidden {
+            let anchor = NSRect(x: container.bounds.midX, y: container.bounds.minY, width: 1, height: 1)
+            editor.show(relativeTo: anchor, of: container, preferredEdge: .maxY)
+        } else {
+            layoutSubtreeIfNeeded()
+            let button = buttons[index]
+            editor.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+        }
     }
 
     func updateTitle(_ title: String, at index: Int) {

@@ -887,6 +887,52 @@ struct LayoutTests {
         #expect(foreground.displayedView.frame.minY == 0)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func commandSemicolonFocusesCurrentTabTitle(showTabBar: Bool, usesShift: Bool) throws {
+        let preferences = Preferences.shared
+        let originalVisibility = preferences.showTabBar
+        preferences.showTabBar = showTabBar
+        let controller = TerminalWindowController()
+        let window = try #require(controller.window)
+        defer {
+            window.close()
+            preferences.showTabBar = originalVisibility
+        }
+        controller.newTab()
+        let background = try #require(controller.selectedTab)
+        controller.newTab()
+        let selected = try #require(controller.selectedTab)
+        selected.customName = "Before"
+
+        var editor: NSPopover?
+        let observer = NotificationCenter.default.addObserver(forName: NSPopover.willShowNotification,
+                                                               object: nil, queue: .main) { notification in
+            let popover = notification.object as? NSPopover
+            MainActor.assumeIsolated { editor = popover }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        window.makeKeyAndOrderFront(nil)
+        let modifiers: NSEvent.ModifierFlags = usesShift ? [.command, .shift] : .command
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: ";",
+            charactersIgnoringModifiers: ";", isARepeat: false, keyCode: 41))
+        #expect(window.performKeyEquivalent(with: event))
+
+        let popover = try #require(editor)
+        defer { popover.close() }
+        controller.applyPreferences(.tabHeight)
+        #expect(popover.isShown)
+        let stack = try #require(popover.contentViewController?.view as? NSStackView)
+        let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
+        let name = try #require(grid.cell(atColumnIndex: 1, rowIndex: 0).contentView as? NSTextField)
+        let fieldEditor = try #require(name.currentEditor() as? NSTextView)
+        #expect(name.window?.firstResponder === fieldEditor)
+        fieldEditor.insertText("After", replacementRange: fieldEditor.selectedRange())
+        #expect(selected.customName == "After")
+        #expect(background.customName == nil)
+    }
+
     @Test(arguments: [false, true])
     func tabEditGesturesApplyChangesToTheClickedTabImmediately(commandClick: Bool) throws {
         let controller = TerminalWindowController()
