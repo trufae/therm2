@@ -936,6 +936,34 @@ struct LayoutTests {
         #expect(controller.selectedTab === selected)
     }
 
+    @Test func tabHeightChangesResizeTheBarAndPreserveTerminalFocus() throws {
+        let preferences = Preferences.shared
+        let original = preferences.tabHeight
+        let controller = TerminalWindowController()
+        let window = try #require(controller.window)
+        defer {
+            window.close()
+            preferences.tabHeight = original
+        }
+        preferences.tabHeight = 24
+        controller.newTab()
+        let first = try #require(controller.selectedTab)
+        #expect(first.displayedView.frame.minY == 0)
+        controller.newTab()
+        let second = try #require(controller.selectedTab)
+        let tabBar = try #require(second.displayedView.superview?.subviews.compactMap { $0 as? TabBar }.first)
+        #expect(tabBar.frame.height == 24)
+
+        preferences.tabHeight = 32
+        controller.applyPreferences(.tabHeight)
+        #expect(tabBar.frame.height == 32)
+        #expect(second.displayedView.frame.minY == 32)
+        #expect(window.firstResponder === second.activePane)
+        controller.closeTab(first)
+        #expect(tabBar.isHidden)
+        #expect(second.displayedView.frame.minY == 0)
+    }
+
     @Test func ansiTitlesCombineAcrossPanesAndSurviveFocusAndMaximization() async throws {
         let tab = tab()
         let first = tab.activePane

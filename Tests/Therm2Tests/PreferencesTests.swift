@@ -341,7 +341,29 @@ struct PreferencesTests {
             .first { $0.arrangedSubviews.contains { $0 is PreferencesPreview } })
         let preview = try #require(previewStack.arrangedSubviews.first { $0 is PreferencesPreview })
         #expect(preview.frame.width == 440)
-        #expect(preview.frame.height == 100)
+        #expect(preview.frame.height == 124)
+        #expect(preview.layer?.borderWidth == 1)
+        let previewTabs = try #require(preview.subviews.first as? TabBar)
+        let heightRow = try #require((0..<grid.numberOfRows).first {
+            (grid.cell(atColumnIndex: 0, rowIndex: $0).contentView as? NSTextField)?.stringValue == "Tab height"
+        })
+        let heightControls = try #require(grid.cell(atColumnIndex: 1, rowIndex: heightRow).contentView as? NSStackView)
+        let height = try #require(heightControls.arrangedSubviews.first as? NSSlider)
+        #expect(height.integerValue == 14)
+        preview.layoutSubtreeIfNeeded()
+        #expect(previewTabs.frame.height == 14)
+        #expect(previewTabs.subviews.count == 2)
+
+        height.integerValue = 30
+        height.sendAction(height.action, to: height.target)
+        preview.layoutSubtreeIfNeeded()
+        #expect(previewTabs.frame.height == 30)
+        #expect(previewTabs.frame.maxY == preview.bounds.maxY - 1)
+        #expect(Preferences(defaults: defaults).tabHeight == 30)
+        preferences.reset()
+        controller.refresh()
+        #expect(height.integerValue == 14)
+        #expect(Preferences(defaults: defaults).tabHeight == 14)
     }
 
     @Test func closingPreferencesDismissesTheColorPicker() throws {

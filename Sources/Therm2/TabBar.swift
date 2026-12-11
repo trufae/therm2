@@ -2,9 +2,10 @@ import AppKit
 
 /// A single line of terminal titles, sharing the entire window width.
 final class TabBar: NSView {
-    static let height: CGFloat = 14
     private static let backgroundColor = NSColor(white: 0.09, alpha: 1)
     private static let borderColor = NSColor(white: 0.22, alpha: 1)
+    private let preferences: Preferences
+    private let isInteractive: Bool
     private var buttons: [TabButton] = []
     private let editor = NSPopover()
     private var colors: [TabColor?] = []
@@ -12,7 +13,20 @@ final class TabBar: NSView {
     var onSelect: ((Int) -> Void)?
     var onEdit: ((Int) -> Void)?
 
-    override var isOpaque: Bool { !Preferences.shared.glassyWindow }
+    init(preferences: Preferences = .shared, isInteractive: Bool = true) {
+        self.preferences = preferences
+        self.isInteractive = isInteractive
+        super.init(frame: .zero)
+        setAccessibilityHidden(!isInteractive)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Use init(preferences:isInteractive:)") }
+
+    override var isOpaque: Bool { !preferences.glassyWindow }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        isInteractive ? super.hitTest(point) : nil
+    }
 
     func update(items: [(title: String, color: TabColor?)], selected: Int) {
         if buttons.count != items.count {
@@ -27,6 +41,7 @@ final class TabBar: NSView {
                 button.font = .systemFont(ofSize: 10)
                 button.lineBreakMode = .byTruncatingTail
                 button.focusRingType = .none
+                button.refusesFirstResponder = !isInteractive
                 button.setAccessibilityRole(.radioButton)
                 button.setAccessibilityLabel("Tab \(index + 1)")
                 addSubview(button)
@@ -75,7 +90,7 @@ final class TabBar: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        Self.backgroundColor.withAlphaComponent(Preferences.shared.backgroundAlpha).setFill()
+        Self.backgroundColor.withAlphaComponent(preferences.backgroundAlpha).setFill()
         bounds.fill()
         for (index, button) in buttons.enumerated() {
             let selected = index == selectedIndex
@@ -83,7 +98,7 @@ final class TabBar: NSView {
                 color.value.withAlphaComponent(selected ? 0.42 : 0.22).setFill()
                 button.frame.fill()
             } else if selected {
-                Preferences.shared.accentColor.withAlphaComponent(Preferences.shared.glassyWindow ? 0.45 : 1).setFill()
+                preferences.accentColor.withAlphaComponent(preferences.glassyWindow ? 0.45 : 1).setFill()
                 button.frame.fill()
             }
         }

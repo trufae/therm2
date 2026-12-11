@@ -23,9 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Preferences.shared.onChange = { [weak self] change in
             guard let self else { return }
             windows.values.forEach { $0.applyPreferences(change) }
-            // The opacity slider updates its own label; skip a full refresh on every step.
-            if case .glassOpacity = change { return }
-            preferencesWindow?.refresh()
+            // These sliders update their own readouts and the preview while tracking.
+            switch change {
+            case .glassOpacity, .tabHeight: break
+            default: preferencesWindow?.refresh()
+            }
         }
         buildMenu()
         launched = true

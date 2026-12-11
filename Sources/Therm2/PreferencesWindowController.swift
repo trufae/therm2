@@ -4,6 +4,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     private let preferences: Preferences
     private let background = NSColorWell()
     private let accent = NSColorWell()
+    private let tabHeight = NSSlider(
+        value: Double(Preferences.defaultTabHeight), minValue: Double(Preferences.tabHeightRange.lowerBound),
+        maxValue: Double(Preferences.tabHeightRange.upperBound), target: nil, action: nil
+    )
+    private let tabHeightValue = NSTextField(labelWithString: "")
     private let fontFamily = NSPopUpButton()
     private let fontSize = NSTextField(string: "13")
     private let fontSizeStepper = NSStepper()
@@ -51,6 +56,17 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
             well.widthAnchor.constraint(equalToConstant: 54).isActive = true
             well.heightAnchor.constraint(equalToConstant: 24).isActive = true
         }
+        tabHeight.target = self
+        tabHeight.action = #selector(tabHeightChanged)
+        tabHeight.isContinuous = true
+        tabHeight.numberOfTickMarks = Preferences.tabHeightRange.count
+        tabHeight.allowsTickMarkValuesOnly = true
+        tabHeight.setAccessibilityLabel("Tab height in points")
+        tabHeightValue.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        tabHeightValue.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        let tabHeightControls = NSStackView(views: [tabHeight, tabHeightValue])
+        tabHeightControls.spacing = 8
+        tabHeightControls.widthAnchor.constraint(equalToConstant: 220).isActive = true
         fontFamily.target = self
         fontFamily.action = #selector(fontChanged)
         fontFamily.setAccessibilityLabel("Font family")
@@ -152,6 +168,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: "Background"), background],
             [NSTextField(labelWithString: "Accent"), accent],
+            [NSTextField(labelWithString: "Tab height"), tabHeightControls],
             [NSTextField(labelWithString: "Font family"), fontFamily],
             [NSTextField(labelWithString: "Default font size"), sizeControls],
             [NSTextField(labelWithString: "Border margin"), marginControls],
@@ -161,7 +178,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
             [NSTextField(labelWithString: "New tabs and splits"), directory],
             [NSTextField(labelWithString: "Shell or command"), shell]
         ])
-        grid.rowSpacing = 12
+        grid.rowSpacing = 8
         grid.columnSpacing = 14
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .leading
@@ -209,7 +226,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         previewStack.alignment = .leading
         previewStack.spacing = 6
         preview.widthAnchor.constraint(equalTo: previewStack.widthAnchor).isActive = true
-        preview.heightAnchor.constraint(equalToConstant: 100).isActive = true
+        preview.heightAnchor.constraint(equalToConstant: 124).isActive = true
 
         let reset = ClickableButton(title: "Restore Defaults", target: self, action: #selector(resetPreferences))
         reset.bezelStyle = .rounded
@@ -221,7 +238,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         let stack = NSStackView(views: [grid, checkboxes, previewStack, footer])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 18
+        stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
         let content = panel.contentView!
         content.addSubview(stack)
@@ -248,6 +265,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     func refresh() {
         background.color = preferences.backgroundColor
         accent.color = preferences.accentColor
+        updateTabHeightControl()
         let index = fontFamily.itemArray.firstIndex { ($0.representedObject as? String) == preferences.fontFamily } ?? 0
         fontFamily.selectItem(at: index)
         fontSize.integerValue = Int(preferences.defaultFontSize)
@@ -273,7 +291,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         updateGlassControls()
         metalRendering.state = preferences.useMetalRendering ? .on : .off
         checkForUpdates.state = preferences.checkForUpdatesOnStartup ? .on : .off
-        preview.needsDisplay = true
+        preview.refresh()
+    }
+
+    private func updateTabHeightControl() {
+        tabHeight.integerValue = preferences.tabHeight
+        tabHeightValue.stringValue = "\(preferences.tabHeight) pt"
     }
 
     /// Blur and opacity only modify the glass, so they follow its checkbox.
@@ -290,11 +313,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         fontFamily.lastItem?.representedObject = family
     }
 
-    @objc private func backgroundChanged() { preferences.backgroundColor = background.color; preview.needsDisplay = true }
-    @objc private func accentChanged() { preferences.accentColor = accent.color; preview.needsDisplay = true }
+    @objc private func backgroundChanged() { preferences.backgroundColor = background.color; preview.refresh() }
+    @objc private func accentChanged() { preferences.accentColor = accent.color; preview.refresh() }
+    @objc private func tabHeightChanged() {
+        preferences.tabHeight = Int(tabHeight.doubleValue.rounded())
+        updateTabHeightControl()
+        preview.refresh()
+    }
     @objc private func fontChanged() {
         preferences.fontFamily = fontFamily.selectedItem?.representedObject as? String
-        preview.needsDisplay = true
+        preview.refresh()
     }
     @objc private func fontSizeChanged() {
         preferences.defaultFontSize = CGFloat(fontSize.doubleValue)
@@ -344,20 +372,28 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     @objc private func dimmingChanged() {
         preferences.inactiveTextDimming = (dimming.maxValue - dimming.doubleValue).rounded() / 100
         dimmingValue.stringValue = "\(Int((preferences.inactiveTextDimming * 100).rounded()))%"
-        preview.needsDisplay = true
+        preview.refresh()
     }
     @objc private func dimBackgroundChanged() {
         preferences.dimBackground = dimBackground.state == .on
-        preview.needsDisplay = true
+        preview.refresh()
     }
     @objc private func notchChanged() { preferences.ignoreNotch = notch.state == .on }
     @objc private func nativeFullscreenChanged() { preferences.useNativeFullscreen = nativeFullscreen.state == .on }
-    @objc private func emptyTitleChanged() { preferences.emptyWindowTitle = emptyTitle.state == .on }
-    @objc private func glassyWindowChanged() { preferences.glassyWindow = glassyWindow.state == .on; updateGlassControls() }
+    @objc private func emptyTitleChanged() {
+        preferences.emptyWindowTitle = emptyTitle.state == .on
+        preview.refresh()
+    }
+    @objc private func glassyWindowChanged() {
+        preferences.glassyWindow = glassyWindow.state == .on
+        updateGlassControls()
+        preview.refresh()
+    }
     @objc private func glassBlurChanged() { preferences.glassBlur = glassBlur.state == .on }
     @objc private func glassOpacityChanged() {
         preferences.glassOpacity = glassOpacity.doubleValue.rounded() / 100
         glassOpacityValue.stringValue = "\(Int((preferences.glassOpacity * 100).rounded()))%"
+        preview.refresh()
     }
     @objc private func metalRenderingChanged() { preferences.useMetalRendering = metalRendering.state == .on }
     @objc private func checkForUpdatesChanged() { preferences.checkForUpdatesOnStartup = checkForUpdates.state == .on }

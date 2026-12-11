@@ -5,13 +5,15 @@ final class Preferences {
     static let shared = Preferences(enableMetalAtLaunch: ProcessInfo.processInfo.environment["THERM2_METAL"] == "1")
     enum Change {
         case background, glass, glassOpacity, accent, font, fontSize, margin, scrollback
-        case dimming, notch, fullscreen, directory, shell, title, metalRendering, updates
+        case dimming, notch, fullscreen, directory, shell, title, tabHeight, metalRendering, updates
     }
     enum DirectoryMode: String { case inherit, home }
     static let maximumBorderMargin: CGFloat = 100
     static let maximumScrollbackLimit = 1_000_000
     private static let defaultScrollbackLimit = 1_000
     static let defaultGlassOpacity = 0.18
+    static let tabHeightRange = 14...32
+    static let defaultTabHeight = 14
     private let defaults: UserDefaults
     var onChange: ((Change) -> Void)?
 
@@ -130,6 +132,14 @@ final class Preferences {
             onChange?(.margin)
         }
     }
+    var tabHeight: Int {
+        didSet {
+            tabHeight = min(Self.tabHeightRange.upperBound, max(Self.tabHeightRange.lowerBound, tabHeight))
+            guard tabHeight != oldValue else { return }
+            defaults.set(tabHeight, forKey: "tabHeight")
+            onChange?(.tabHeight)
+        }
+    }
     var ignoreNotch: Bool {
         didSet {
             guard ignoreNotch != oldValue else { return }
@@ -211,6 +221,8 @@ final class Preferences {
         let margin = defaults.object(forKey: "borderMargin") as? Double ?? 0
         borderMargin = margin.isFinite && (0...Double(Self.maximumBorderMargin)).contains(margin)
             ? CGFloat(margin.rounded()) : 0
+        let height = defaults.object(forKey: "tabHeight") as? Int ?? Self.defaultTabHeight
+        tabHeight = Self.tabHeightRange.contains(height) ? height : Self.defaultTabHeight
         ignoreNotch = defaults.bool(forKey: "ignoreNotch")
         useNativeFullscreen = defaults.bool(forKey: "useNativeFullscreen")
         directoryMode = DirectoryMode(rawValue: defaults.string(forKey: "directoryMode") ?? "") ?? .inherit
@@ -240,6 +252,7 @@ final class Preferences {
         inactiveTextDimming = 0.3
         dimBackground = true
         borderMargin = 0
+        tabHeight = Self.defaultTabHeight
         ignoreNotch = false
         useNativeFullscreen = false
         directoryMode = .inherit

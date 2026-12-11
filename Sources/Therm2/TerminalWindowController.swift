@@ -65,7 +65,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     private var savedFrame = NSRect.zero
     private var savedStyle: NSWindow.StyleMask = []
     private var savedLevel: NSWindow.Level = .normal
-    private let tabBar = TabBar(frame: .zero)
+    private let tabBar = TabBar()
     private let content = NSView()
     private let titlebarBackground = NSView()
     private var glassView: NSView?
@@ -260,7 +260,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         titlebarBackground.frame = NSRect(x: 0, y: content.bounds.maxY - titlebarHeight,
                                          width: content.bounds.width, height: titlebarHeight)
         guard let tab = selectedTab else { return }
-        let barHeight = tabs.count > 1 ? TabBar.height : 0
+        let barHeight = tabs.count > 1 ? CGFloat(Preferences.shared.tabHeight) : 0
         let safeTop = titlebarHeight + (isFastFullscreen && !ignoresNotchInFullscreen
             ? (window?.screen?.safeAreaInsets.top ?? 0) : 0)
         let height = max(0, content.bounds.height - safeTop - barHeight)
@@ -385,6 +385,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         case .margin:
             for pane in tabs.flatMap(\.panes) { (pane.layoutView as? TerminalPaneFrame)?.updateMargin() }
             layoutContent()
+        case .tabHeight: layoutContent()
         case .scrollback:
             for pane in tabs.flatMap(\.panes) { pane.changeScrollback(preferences.scrollbackSize) }
         case .metalRendering:
