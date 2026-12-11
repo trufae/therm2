@@ -18,7 +18,9 @@ final class TerminalTab: LocalProcessTerminalViewDelegate {
         }
     }
     var panes: [TerminalPane] { Self.panes(in: root) }
-    var title: String { panes.map(\.title).filter { !$0.isEmpty }.joined(separator: " · ") }
+    var customName: String?
+    var color: TabColor?
+    var title: String { customName ?? panes.map(\.title).filter { !$0.isEmpty }.joined(separator: " · ") }
     private var maximizedView: NSView?
     private var placeholders: [ObjectIdentifier: PanePlaceholder] = [:]
     var isPaneMaximized: Bool { maximizedView != nil }

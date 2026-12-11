@@ -5,18 +5,23 @@ final class TabBar: NSView {
     static let height: CGFloat = 14
     private static let backgroundColor = NSColor(white: 0.09, alpha: 1)
     private static let borderColor = NSColor(white: 0.22, alpha: 1)
-    private var buttons: [NSButton] = []
+    private var buttons: [TabButton] = []
+    private let editor = NSPopover()
+    private var colors: [TabColor?] = []
     private var selectedIndex = 0
     var onSelect: ((Int) -> Void)?
+    var onEdit: ((Int) -> Void)?
 
     override var isOpaque: Bool { !Preferences.shared.glassyWindow }
 
-    func update(titles: [String], selected: Int) {
-        if buttons.count != titles.count {
+    func update(items: [(title: String, color: TabColor?)], selected: Int) {
+        if buttons.count != items.count {
+            editor.close()
             buttons.forEach { $0.removeFromSuperview() }
-            buttons = titles.indices.map { index in
-                let button = ClickableButton(title: "", target: self, action: #selector(selectTab(_:)))
+            buttons = items.indices.map { index in
+                let button = TabButton(title: "", target: self, action: #selector(selectTab(_:)))
                 button.tag = index
+                button.onEdit = { [weak self] in self?.onEdit?(index) }
                 button.isBordered = false
                 button.controlSize = .mini
                 button.font = .systemFont(ofSize: 10)
@@ -28,14 +33,27 @@ final class TabBar: NSView {
                 return button
             }
         }
+        colors = items.map(\.color)
         selectedIndex = selected
         for (index, button) in buttons.enumerated() {
-            updateTitle(titles[index], at: index)
+            updateTitle(items[index].title, at: index)
             button.contentTintColor = index == selected ? .white : .secondaryLabelColor
             button.setAccessibilityValue(index == selected ? 1 : 0)
         }
         needsLayout = true
         needsDisplay = true
+    }
+
+    func editTab(at index: Int, name: String?, color: TabColor?,
+                 onSave: @escaping (String?, TabColor?) -> Void) {
+        guard buttons.indices.contains(index) else { return }
+        editor.close()
+        editor.behavior = .transient
+        let controller = TabEditor(name: name, color: color, onSave: onSave) { [weak editor] in editor?.close() }
+        editor.contentViewController = controller
+        editor.contentSize = controller.view.fittingSize
+        let button = buttons[index]
+        editor.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
     }
 
     func updateTitle(_ title: String, at index: Int) {
@@ -59,9 +77,15 @@ final class TabBar: NSView {
     override func draw(_ dirtyRect: NSRect) {
         Self.backgroundColor.withAlphaComponent(Preferences.shared.backgroundAlpha).setFill()
         bounds.fill()
-        if buttons.indices.contains(selectedIndex) {
-            Preferences.shared.accentColor.withAlphaComponent(Preferences.shared.glassyWindow ? 0.45 : 1).setFill()
-            buttons[selectedIndex].frame.fill()
+        for (index, button) in buttons.enumerated() {
+            let selected = index == selectedIndex
+            if let color = colors[index] {
+                color.value.withAlphaComponent(selected ? 0.42 : 0.22).setFill()
+                button.frame.fill()
+            } else if selected {
+                Preferences.shared.accentColor.withAlphaComponent(Preferences.shared.glassyWindow ? 0.45 : 1).setFill()
+                button.frame.fill()
+            }
         }
         Self.borderColor.setFill()
         NSRect(x: 0, y: bounds.maxY - 1, width: bounds.width, height: 1).fill()
@@ -71,4 +95,23 @@ final class TabBar: NSView {
     }
 
     @objc private func selectTab(_ sender: NSButton) { onSelect?(sender.tag) }
+}
+
+private final class TabButton: ClickableButton {
+    var onEdit: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) {
+            onEdit?()
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+
+    override func rightMouseDown(with event: NSEvent) { onEdit?() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        if let event, event.type == .rightMouseDown || event.modifierFlags.contains(.command) { return true }
+        return super.acceptsFirstMouse(for: event)
+    }
 }

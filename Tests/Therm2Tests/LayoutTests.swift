@@ -887,6 +887,55 @@ struct LayoutTests {
         #expect(foreground.displayedView.frame.minY == 0)
     }
 
+    @Test(arguments: [false, true])
+    func tabEditGesturesCustomizeTheClickedTab(commandClick: Bool) throws {
+        let controller = TerminalWindowController()
+        let window = try #require(controller.window)
+        defer { window.close() }
+        controller.newTab()
+        let edited = try #require(controller.selectedTab)
+        controller.newTab()
+        let selected = try #require(controller.selectedTab)
+        let tabBar = try #require(selected.displayedView.superview?.subviews.compactMap { $0 as? TabBar }.first)
+        tabBar.layoutSubtreeIfNeeded()
+        let button = try #require(tabBar.subviews.first as? NSButton)
+        var editor: NSPopover?
+        let observer = NotificationCenter.default.addObserver(forName: NSPopover.willShowNotification,
+                                                               object: nil, queue: .main) { notification in
+            let popover = notification.object as? NSPopover
+            MainActor.assumeIsolated { editor = popover }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        window.orderFront(nil)
+        let click = try #require(NSEvent.mouseEvent(
+            with: commandClick ? .leftMouseDown : .rightMouseDown,
+            location: button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil),
+            modifierFlags: commandClick ? .command : [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+        ))
+        window.sendEvent(click)
+        let popover = try #require(editor)
+        defer { popover.close() }
+        #expect(controller.selectedTab === selected)
+
+        let stack = try #require(popover.contentViewController?.view as? NSStackView)
+        let grid = try #require(stack.arrangedSubviews.first as? NSGridView)
+        let name = try #require(grid.cell(atColumnIndex: 1, rowIndex: 0).contentView as? NSTextField)
+        let color = try #require(grid.cell(atColumnIndex: 1, rowIndex: 1).contentView as? NSPopUpButton)
+        let actions = try #require(stack.arrangedSubviews.last as? NSStackView)
+        let done = try #require(actions.arrangedSubviews.last as? NSButton)
+        name.window?.makeFirstResponder(nil)
+        name.stringValue = " Build "
+        color.selectItem(withTitle: "Blue")
+        done.performClick(nil)
+
+        edited.activePane.updateTitle("shell")
+        #expect(edited.customName == "Build")
+        #expect(edited.color == .blue)
+        #expect(button.title == "Build")
+        #expect(controller.selectedTab === selected)
+    }
+
     @Test func ansiTitlesCombineAcrossPanesAndSurviveFocusAndMaximization() async throws {
         let tab = tab()
         let first = tab.activePane

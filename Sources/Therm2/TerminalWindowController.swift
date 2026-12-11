@@ -99,6 +99,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         window.center()
         content.addSubview(tabBar)
         tabBar.onSelect = { [weak self] index in self?.selectTab(at: index) }
+        tabBar.onEdit = { [weak self] index in self?.editTab(at: index) }
         // AppKit settles the titlebar layout after ordering the first window.
         // That can change contentLayoutRect without resizing the window itself.
         // Wait until its view geometry has settled before converting coordinates.
@@ -131,6 +132,17 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func cycleTab(by delta: Int) {
         guard !tabs.isEmpty else { return }
         selectTab(at: (selectedIndex + delta + tabs.count) % tabs.count)
+    }
+
+    private func editTab(at index: Int) {
+        guard tabs.indices.contains(index) else { return }
+        let tab = tabs[index]
+        tabBar.editTab(at: index, name: tab.customName, color: tab.color) { [weak self, weak tab] name, color in
+            guard let self, let tab, tabs.contains(where: { $0 === tab }) else { return }
+            tab.customName = name
+            tab.color = color
+            refreshChrome()
+        }
     }
 
     func moveActivePane(toTabAt index: Int) {
@@ -231,7 +243,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     private func refreshChrome() {
         updateWindowTitle()
         tabBar.isHidden = tabs.count < 2
-        tabBar.update(titles: tabs.map(\.title), selected: selectedIndex)
+        tabBar.update(items: tabs.map { ($0.title, $0.color) }, selected: selectedIndex)
     }
 
     private func layoutContent() {

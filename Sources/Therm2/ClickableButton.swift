@@ -1,6 +1,6 @@
 import AppKit
 
-final class ClickableButton: NSButton {
+class ClickableButton: NSButton {
     override var isEnabled: Bool {
         didSet { window?.invalidateCursorRects(for: self) }
     }
