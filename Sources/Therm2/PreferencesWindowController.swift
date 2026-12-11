@@ -4,6 +4,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     private let preferences: Preferences
     private let background = NSColorWell()
     private let accent = NSColorWell()
+    private let showTabBar = ClickableButton(checkboxWithTitle: "Show tab bar", target: nil, action: nil)
     private let tabHeight = NSSlider(
         value: Double(Preferences.defaultTabHeight), minValue: Double(Preferences.tabHeightRange.lowerBound),
         maxValue: Double(Preferences.tabHeightRange.upperBound), target: nil, action: nil
@@ -56,6 +57,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
             well.widthAnchor.constraint(equalToConstant: 54).isActive = true
             well.heightAnchor.constraint(equalToConstant: 24).isActive = true
         }
+        showTabBar.target = self
+        showTabBar.action = #selector(showTabBarChanged)
         tabHeight.target = self
         tabHeight.action = #selector(tabHeightChanged)
         tabHeight.isContinuous = true
@@ -168,6 +171,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: "Background"), background],
             [NSTextField(labelWithString: "Accent"), accent],
+            [NSGridCell.emptyContentView, showTabBar],
             [NSTextField(labelWithString: "Tab height"), tabHeightControls],
             [NSTextField(labelWithString: "Font family"), fontFamily],
             [NSTextField(labelWithString: "Default font size"), sizeControls],
@@ -265,7 +269,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     func refresh() {
         background.color = preferences.backgroundColor
         accent.color = preferences.accentColor
-        updateTabHeightControl()
+        updateTabControls()
         let index = fontFamily.itemArray.firstIndex { ($0.representedObject as? String) == preferences.fontFamily } ?? 0
         fontFamily.selectItem(at: index)
         fontSize.integerValue = Int(preferences.defaultFontSize)
@@ -294,9 +298,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         preview.refresh()
     }
 
-    private func updateTabHeightControl() {
+    private func updateTabControls() {
+        showTabBar.state = preferences.showTabBar ? .on : .off
+        tabHeight.isEnabled = preferences.showTabBar
         tabHeight.integerValue = preferences.tabHeight
         tabHeightValue.stringValue = "\(preferences.tabHeight) pt"
+        tabHeightValue.textColor = preferences.showTabBar ? .labelColor : .disabledControlTextColor
     }
 
     /// Blur and opacity only modify the glass, so they follow its checkbox.
@@ -315,9 +322,14 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
 
     @objc private func backgroundChanged() { preferences.backgroundColor = background.color; preview.refresh() }
     @objc private func accentChanged() { preferences.accentColor = accent.color; preview.refresh() }
+    @objc private func showTabBarChanged() {
+        preferences.showTabBar = showTabBar.state == .on
+        updateTabControls()
+        preview.refresh()
+    }
     @objc private func tabHeightChanged() {
         preferences.tabHeight = Int(tabHeight.doubleValue.rounded())
-        updateTabHeightControl()
+        updateTabControls()
         preview.refresh()
     }
     @objc private func fontChanged() {

@@ -24,6 +24,12 @@ final class TabBar: NSView {
 
     override var isOpaque: Bool { !preferences.glassyWindow }
 
+    override var isHidden: Bool {
+        didSet {
+            if isHidden, editor.isShown { editor.close() }
+        }
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         isInteractive ? super.hitTest(point) : nil
     }

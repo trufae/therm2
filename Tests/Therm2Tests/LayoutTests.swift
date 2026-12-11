@@ -936,15 +936,18 @@ struct LayoutTests {
         #expect(controller.selectedTab === selected)
     }
 
-    @Test func tabHeightChangesResizeTheBarAndPreserveTerminalFocus() throws {
+    @Test func tabBarPreferencesResizeTheBarAndPreserveTerminalFocus() throws {
         let preferences = Preferences.shared
-        let original = preferences.tabHeight
+        let originalHeight = preferences.tabHeight
+        let originalVisibility = preferences.showTabBar
         let controller = TerminalWindowController()
         let window = try #require(controller.window)
         defer {
             window.close()
-            preferences.tabHeight = original
+            preferences.tabHeight = originalHeight
+            preferences.showTabBar = originalVisibility
         }
+        preferences.showTabBar = true
         preferences.tabHeight = 24
         controller.newTab()
         let first = try #require(controller.selectedTab)
@@ -959,9 +962,24 @@ struct LayoutTests {
         #expect(tabBar.frame.height == 32)
         #expect(second.displayedView.frame.minY == 32)
         #expect(window.firstResponder === second.activePane)
-        controller.closeTab(first)
+
+        preferences.showTabBar = false
+        controller.applyPreferences(.tabBarVisibility)
         #expect(tabBar.isHidden)
         #expect(second.displayedView.frame.minY == 0)
+        #expect(window.firstResponder === second.activePane)
+        controller.cycleTab(by: 1)
+        #expect(controller.selectedTab === first)
+        #expect(first.displayedView.frame.minY == 0)
+
+        preferences.showTabBar = true
+        controller.applyPreferences(.tabBarVisibility)
+        #expect(!tabBar.isHidden)
+        #expect(tabBar.frame.height == 32)
+        #expect(first.displayedView.frame.minY == 32)
+        controller.closeTab(second)
+        #expect(tabBar.isHidden)
+        #expect(first.displayedView.frame.minY == 0)
     }
 
     @Test func ansiTitlesCombineAcrossPanesAndSurviveFocusAndMaximization() async throws {

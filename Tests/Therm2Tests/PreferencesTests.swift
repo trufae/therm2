@@ -360,10 +360,26 @@ struct PreferencesTests {
         #expect(previewTabs.frame.height == 30)
         #expect(previewTabs.frame.maxY == preview.bounds.maxY - 1)
         #expect(Preferences(defaults: defaults).tabHeight == 30)
+
+        let showTabs = try #require((0..<grid.numberOfRows).compactMap {
+            grid.cell(atColumnIndex: 1, rowIndex: $0).contentView as? NSButton
+        }.first { $0.title == "Show tab bar" })
+        #expect(showTabs.state == .on)
+        showTabs.performClick(nil)
+        preview.layoutSubtreeIfNeeded()
+        #expect(previewTabs.isHidden)
+        #expect(previewTabs.frame.height == 0)
+        #expect(!height.isEnabled)
+        #expect(!Preferences(defaults: defaults).showTabBar)
+        #expect(Preferences(defaults: defaults).tabHeight == 30)
         preferences.reset()
         controller.refresh()
+        preview.layoutSubtreeIfNeeded()
+        #expect(!previewTabs.isHidden)
+        #expect(height.isEnabled)
         #expect(height.integerValue == 14)
         #expect(Preferences(defaults: defaults).tabHeight == 14)
+        #expect(Preferences(defaults: defaults).showTabBar)
     }
 
     @Test func closingPreferencesDismissesTheColorPicker() throws {

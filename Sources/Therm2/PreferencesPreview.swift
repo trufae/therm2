@@ -20,7 +20,7 @@ final class PreferencesPreview: NSView {
         addSubview(tabBar)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("Terminal window preview with tabs and split panes")
+        setAccessibilityLabel("Terminal window preview")
     }
 
     required init?(coder: NSCoder) { fatalError("Use init(preferences:)") }
@@ -35,7 +35,8 @@ final class PreferencesPreview: NSView {
     override func layout() {
         super.layout()
         let interior = bounds.insetBy(dx: 1, dy: 1)
-        let height = CGFloat(preferences.tabHeight)
+        let height = preferences.visibleTabBarHeight
+        tabBar.isHidden = height == 0
         tabBar.frame = NSRect(x: interior.minX, y: interior.maxY - height, width: interior.width, height: height)
     }
 
@@ -47,7 +48,7 @@ final class PreferencesPreview: NSView {
         let titlebar = NSRect(x: interior.minX, y: interior.minY, width: interior.width, height: Self.titlebarHeight)
         drawTitlebar(titlebar)
 
-        let paneHeight = max(0, interior.height - Self.titlebarHeight - CGFloat(preferences.tabHeight))
+        let paneHeight = max(0, interior.height - Self.titlebarHeight - preferences.visibleTabBarHeight)
         let leftWidth = floor(interior.width * 0.6)
         let left = NSRect(x: interior.minX, y: titlebar.maxY, width: leftWidth, height: paneHeight)
         let divider = NSRect(x: left.maxX, y: left.minY, width: SplitView.dividerWidth, height: paneHeight)

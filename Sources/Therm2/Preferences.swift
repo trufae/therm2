@@ -5,7 +5,7 @@ final class Preferences {
     static let shared = Preferences(enableMetalAtLaunch: ProcessInfo.processInfo.environment["THERM2_METAL"] == "1")
     enum Change {
         case background, glass, glassOpacity, accent, font, fontSize, margin, scrollback
-        case dimming, notch, fullscreen, directory, shell, title, tabHeight, metalRendering, updates
+        case dimming, notch, fullscreen, directory, shell, title, tabHeight, tabBarVisibility, metalRendering, updates
     }
     enum DirectoryMode: String { case inherit, home }
     static let maximumBorderMargin: CGFloat = 100
@@ -140,6 +140,14 @@ final class Preferences {
             onChange?(.tabHeight)
         }
     }
+    var showTabBar: Bool {
+        didSet {
+            guard showTabBar != oldValue else { return }
+            defaults.set(showTabBar, forKey: "showTabBar")
+            onChange?(.tabBarVisibility)
+        }
+    }
+    var visibleTabBarHeight: CGFloat { showTabBar ? CGFloat(tabHeight) : 0 }
     var ignoreNotch: Bool {
         didSet {
             guard ignoreNotch != oldValue else { return }
@@ -223,6 +231,7 @@ final class Preferences {
             ? CGFloat(margin.rounded()) : 0
         let height = defaults.object(forKey: "tabHeight") as? Int ?? Self.defaultTabHeight
         tabHeight = Self.tabHeightRange.contains(height) ? height : Self.defaultTabHeight
+        showTabBar = defaults.object(forKey: "showTabBar") as? Bool ?? true
         ignoreNotch = defaults.bool(forKey: "ignoreNotch")
         useNativeFullscreen = defaults.bool(forKey: "useNativeFullscreen")
         directoryMode = DirectoryMode(rawValue: defaults.string(forKey: "directoryMode") ?? "") ?? .inherit
@@ -253,6 +262,7 @@ final class Preferences {
         dimBackground = true
         borderMargin = 0
         tabHeight = Self.defaultTabHeight
+        showTabBar = true
         ignoreNotch = false
         useNativeFullscreen = false
         directoryMode = .inherit

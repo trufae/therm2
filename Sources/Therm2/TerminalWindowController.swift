@@ -242,7 +242,6 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
     private func refreshChrome() {
         updateWindowTitle()
-        tabBar.isHidden = tabs.count < 2
         tabBar.update(items: tabs.map { ($0.title, $0.color) }, selected: selectedIndex)
     }
 
@@ -260,7 +259,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         titlebarBackground.frame = NSRect(x: 0, y: content.bounds.maxY - titlebarHeight,
                                          width: content.bounds.width, height: titlebarHeight)
         guard let tab = selectedTab else { return }
-        let barHeight = tabs.count > 1 ? CGFloat(Preferences.shared.tabHeight) : 0
+        let barHeight = tabs.count > 1 ? Preferences.shared.visibleTabBarHeight : 0
+        tabBar.isHidden = barHeight == 0
         let safeTop = titlebarHeight + (isFastFullscreen && !ignoresNotchInFullscreen
             ? (window?.screen?.safeAreaInsets.top ?? 0) : 0)
         let height = max(0, content.bounds.height - safeTop - barHeight)
@@ -385,7 +385,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         case .margin:
             for pane in tabs.flatMap(\.panes) { (pane.layoutView as? TerminalPaneFrame)?.updateMargin() }
             layoutContent()
-        case .tabHeight: layoutContent()
+        case .tabHeight, .tabBarVisibility: layoutContent()
         case .scrollback:
             for pane in tabs.flatMap(\.panes) { pane.changeScrollback(preferences.scrollbackSize) }
         case .metalRendering:
