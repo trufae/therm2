@@ -52,7 +52,7 @@ final class TerminalTab: LocalProcessTerminalViewDelegate {
     @discardableResult
     func split(vertical: Bool) -> TerminalPane? {
         guard canSplitActivePane(vertical: vertical) else { return nil }
-        let pane = TerminalPane(directory: activePane.newSessionDirectory)
+        let pane = activePane.makeSplit()
         insert(pane, vertical: vertical)
         controller?.layoutChanged(in: self)
         return pane

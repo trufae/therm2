@@ -12,6 +12,7 @@ final class TerminalPane: LocalProcessTerminalView {
     private(set) var directory: String
     private(set) var started = false
     private let command: LaunchCommand?
+    private var splitSSH: StartCommand?
     private var loginShellPath: String?
     /// The session started as a program, not a shell, so closing it always interrupts work.
     private var runsProgram: Bool { command != nil || session?.isShell == false }
@@ -158,15 +159,40 @@ final class TerminalPane: LocalProcessTerminalView {
         setFontSize(size)
     }
 
+    func makeSplit() -> TerminalPane {
+        let pane = TerminalPane(directory: newSessionDirectory)
+        pane.splitSSH = sessionProcess?.foregroundSSH
+        return pane
+    }
+
     func start() {
         guard !started else { return }
         started = true
         applyPreferredRenderer()
-        let session = Preferences.shared.session
+        var session = Preferences.shared.session
+        if splitSSH != nil && !session.isShell {
+            session = StartCommand(executable: StartCommand.loginShell, arguments: [])
+        }
         let executable = command?.executable ?? session.executable
         if command == nil {
             self.session = session
             if session.isShell { loginShellPath = URL(fileURLWithPath: executable).resolvingSymlinksInPath().path }
+        }
+        if let ssh = splitSSH {
+            splitSSH = nil
+            // Pass both commands as literal argv. Catch SIGINT in the waiting
+            // shell so Ctrl-C interrupts ssh and leaves a local prompt.
+            let count = ssh.arguments.count + 1
+            let login = session.isLoginShell ? "-l " : ""
+            let script = """
+                trap : INT
+                "${@:1:\(count)}"
+                exec \(login)"$SHELL" "${@:\(count + 1)}"
+                """
+            startProcess(executable: "/bin/bash",
+                         args: ["-c", script, "bash", ssh.executable] + ssh.arguments + session.arguments,
+                         environment: Self.environment(for: session), currentDirectory: directory)
+            return
         }
         let name = URL(fileURLWithPath: executable).lastPathComponent
         startProcess(executable: executable,

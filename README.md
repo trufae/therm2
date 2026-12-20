@@ -41,8 +41,13 @@ shell syntax, explicitly run a shell:
 ```
 
 The pane closes when the command exits. An instance launched with `-e` quits when
-its last window closes. Additional tabs, splits, and windows start your normal
-login shell. Launching without `-e` keeps the usual behavior.
+its last window closes. Additional tabs and windows use your normal settings.
+
+When `ssh` is running in the foreground, splitting the focused pane in either
+direction starts another connection with the same arguments. This also repeats
+any remote command or port forwarding options. Press Ctrl-C during connection
+or log out of the new session to get a local shell. Once SSH exits, splits
+use your normal settings again.
 
 You can also use `open -na Therm2 --args -e top` to launch a separate instance;
 invoke the executable directly when the caller's directory and environment matter.

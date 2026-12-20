@@ -357,6 +357,34 @@ struct ProcessTests {
         #expect(pane.process.shellPid == shellPID)
     }
 
+    @Test func splitsRepeatForegroundSSHAndAllowCancellation() async throws {
+        let preferences = Preferences.shared
+        let original = preferences.startCommand
+        defer { preferences.startCommand = original ?? "" }
+        preferences.startCommand = "/bin/bash --norc"
+        let tab = TerminalTab(directory: NSHomeDirectory())
+        tab.root.frame = NSRect(x: 0, y: 0, width: 1200, height: 800)
+        defer { TerminalPane.stopAll(tab.panes) }
+        let source = tab.activePane
+        source.start()
+        // The proxy holds the handshake open locally without a network connection.
+        source.send(txt: #"/usr/bin/ssh -F /dev/null -o 'ProxyCommand=sh -c "echo SSH_""READY >&2; exec sleep 30"' example.invalid"# + "\n")
+        try await waitFor("SSH_READY", in: source)
+        let ssh = try #require(TerminalProcess(pid: source.process.shellPid)?.foregroundSSH)
+        for vertical in [true, false] {
+            let pane = try #require(tab.split(vertical: vertical))
+            pane.start()
+            try await waitFor("SSH_READY", in: pane)
+            #expect(TerminalProcess(pid: pane.process.shellPid)?.foregroundSSH == ssh)
+            pane.send(txt: "\u{03}")
+            pane.send(txt: "echo LOCAL_''READY\n")
+            try await waitFor("LOCAL_READY", in: pane)
+            #expect(TerminalProcess(pid: pane.process.shellPid)?.foregroundSSH == nil)
+            #expect(TerminalProcess(pid: source.process.shellPid)?.foregroundSSH == ssh)
+            tab.focus(source)
+        }
+    }
+
     @Test func splitInheritsActualShellDirectoryAndNotifiesItsProcessOfResize() async throws {
         let tab = TerminalTab(directory: NSHomeDirectory())
         tab.root.frame = NSRect(x: 0, y: 0, width: 960, height: 600)
