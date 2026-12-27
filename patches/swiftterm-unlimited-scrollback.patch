@@ -1,5 +1,5 @@
 diff --git a/Sources/SwiftTerm/Buffer.swift b/Sources/SwiftTerm/Buffer.swift
-index 12c7ad4..0358d26 100644
+index bab790c..dbab2d1 100644
 --- a/Sources/SwiftTerm/Buffer.swift
 +++ b/Sources/SwiftTerm/Buffer.swift
 @@ -875,7 +875,7 @@ public final class Buffer {
@@ -38,7 +38,7 @@ index 12c7ad4..0358d26 100644
      public func getNullCell (attribute: Attribute? = nil) -> CharData
      {
          let fgbg = attribute == nil ? Attribute.empty : attribute!.justColor ()
-@@ -1205,9 +1218,17 @@ public final class Buffer {
+@@ -1408,9 +1421,17 @@ public final class Buffer {
          lines.trimStart (count: amountToTrim)
          yBase = 0
          yDisp = 0
@@ -55,8 +55,8 @@ index 12c7ad4..0358d26 100644
 +
      public func changeHistorySize (_ newScrollback: Int?)
      {
-         self.scrollback = newScrollback
-@@ -1781,6 +1802,7 @@ public final class Buffer {
+         cutCursorLine = nil
+@@ -1985,6 +2006,7 @@ public final class Buffer {
                  continue
              }
              let linesToAdd = destLineLengths.count - wrappedLines.count
@@ -65,10 +65,10 @@ index 12c7ad4..0358d26 100644
              var trimmedLines: Int
              if yBase == 0 && self.y != lines.count - 1 {
 diff --git a/Sources/SwiftTerm/Terminal.swift b/Sources/SwiftTerm/Terminal.swift
-index e735a1d..bf91325 100644
+index 71ee79a..5dfced1 100644
 --- a/Sources/SwiftTerm/Terminal.swift
 +++ b/Sources/SwiftTerm/Terminal.swift
-@@ -4998,6 +4998,7 @@ open class Terminal {
+@@ -5059,6 +5059,7 @@ open class Terminal {
                  buffer.linesTop = 0
                  buffer.yBase = max (buffer.yBase - scrollBackSize, 0)
                  buffer.yDisp = max (buffer.yDisp - scrollBackSize, 0)
@@ -76,7 +76,7 @@ index e735a1d..bf91325 100644
              }
              break;
          default:
-@@ -8759,6 +8760,7 @@ open class Terminal {
+@@ -8821,6 +8822,7 @@ open class Terminal {
                           lines: borrowing CircularBufferLineList,
                           wrapCause: BufferLine.WrapCause)
      {

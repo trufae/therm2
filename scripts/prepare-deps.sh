@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 scratch=${THERM2_BUILD_PATH:-.build}
 swift package --scratch-path "$scratch" resolve "$@"
 checkout="$scratch/checkouts/SwiftTerm"
-expected=2ac12e98beadedc67cd56e622285a38f369075b8
+expected=8350003206be3cb48506ded21ca0d6af8dacf97d
 if [ "$(git -C "$checkout" rev-parse HEAD)" != "$expected" ]; then
     echo 'SwiftTerm revision changed; review the dependency patches before building.' >&2
     exit 1

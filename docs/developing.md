@@ -23,7 +23,7 @@ The first build downloads dependencies; `Package.resolved` pins the resolution.
 
 ## Dependency patches
 
-Therm2 pins SwiftTerm release `v1.99.6` at `2ac12e98beadedc67cd56e622285a38f369075b8`.
+Therm2 pins SwiftTerm at `8350003206be3cb48506ded21ca0d6af8dacf97d`.
 `make`, `make debug`, and `make test` apply the dependency patches after resolution.
 `make prepare` applies them without building. Preparation accepts a clean checkout or
 one with earlier patches applied, and stops if the SwiftTerm revision or patch state is

@@ -1,8 +1,8 @@
 diff --git a/Sources/SwiftTerm/Mac/MacTerminalView.swift b/Sources/SwiftTerm/Mac/MacTerminalView.swift
-index fd283f0..ee16c9e 100644
+index 630d5ed..7e1c8cb 100644
 --- a/Sources/SwiftTerm/Mac/MacTerminalView.swift
 +++ b/Sources/SwiftTerm/Mac/MacTerminalView.swift
-@@ -4626,6 +4626,7 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
+@@ -4558,6 +4558,7 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
      /// route: travel that was reported to the application never scrolls locally when Option
      /// arrives, and locally scrolled travel never becomes a report when Option lifts.
      private var scrollAccumulator = WheelDistanceAccumulator<WheelRoute>()
@@ -10,10 +10,10 @@ index fd283f0..ee16c9e 100644
      private var wheelReportBudget = WheelReportBudget()
  
      /// Why this wheel event belongs to SwiftTerm. Keeping bypass and alternate-scroll decisions
-@@ -4649,137 +4650,62 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
+@@ -4581,137 +4582,62 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
          ProcessInfo.processInfo.environment["SWIFTTERM_MOUSE_LOG"] == "1"
  
-     public override func scrollWheel(with event: NSEvent) {
+     open override func scrollWheel(with event: NSEvent) {
 -        // Preserves the previous `deltaY == 0` early exit, restated against the
 -        // delta this method now reads. Without it a zero delta would fall into
 -        // the non-precise branch below and be turned into a spurious -1 line.
@@ -192,7 +192,7 @@ index fd283f0..ee16c9e 100644
              showOverlayScroller()
          }
      }
-@@ -4834,6 +4760,56 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
+@@ -4766,6 +4692,56 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
          }
      }
  
