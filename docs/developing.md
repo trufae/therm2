@@ -29,28 +29,22 @@ Therm2 pins SwiftTerm at `8350003206be3cb48506ded21ca0d6af8dacf97d`.
 one with earlier patches applied, and stops if the SwiftTerm revision or patch state is
 unexpected. A direct `swift build` requires a prepared checkout.
 
-- Horizontal scrolling shares the report budget between both axes of a diagonal gesture.
-  [Feature patch](../patches/swiftterm-horizontal-scroll.patch), [review fixes](../patches/swiftterm-horizontal-scroll-review.patch)
-- Foreground brightness preserves the handling of explicit underline colors on bold text.
-  [Patch](../patches/swiftterm-foreground-brightness.patch)
-- SwiftTerm includes style reclamation, OSC 22 pointer shapes, and link cursor support.
-- OSC 22 pointer shapes take precedence over the link hover cursor. Numeric targets
-  such as `vscode:123` keep their URL policy.
-  [Patch](../patches/swiftterm-link-compatibility.patch)
-- The macOS keyboard router sends Page Up and Page Down to the running program and
-  reserves Shift+Page Up and Shift+Page Down for local scrollback in legacy mode.
-  [Patch](../patches/swiftterm-page-keys.patch)
-- The router identifies Escape, Return, Tab and Backspace by key code and retains
-  the key identity from the press for Kitty release events.
-  [Patch](../patches/swiftterm-keyboard-routing.patch)
+When updating the pin, compare each patch with the linked SwiftTerm PR. Remove a
+patch once the pinned revision includes its behavior and the Therm2 tests pass.
 
-Unlimited scrollback grows the history buffer on demand instead of preallocating
-a large fixed limit. Limited mode keeps 0–1,000,000 lines above the visible screen;
-the default is 1,000. Changes apply to existing panes, and reducing the limit
-discards the oldest excess lines. Clearing history releases the discarded rows
-in both modes. Unlimited mode also shrinks its ring of row slots.
-[Unlimited history patch](../patches/swiftterm-unlimited-scrollback.patch),
-[row release patch](../patches/swiftterm-release-trimmed-history.patch)
+| Patch | Upstream coverage and local behavior |
+| --- | --- |
+| [Horizontal scrolling](../patches/swiftterm-horizontal-scroll.patch) | [#813](https://github.com/migueldeicaza/SwiftTerm/pull/813) shares the report budget across both axes of a diagonal gesture. |
+| [Foreground brightness](../patches/swiftterm-foreground-brightness.patch) | [#812](https://github.com/migueldeicaza/SwiftTerm/pull/812) dims text and explicit underline colors while preserving minimum contrast. |
+| [Unlimited history](../patches/swiftterm-unlimited-scrollback.patch) | [#934](https://github.com/migueldeicaza/SwiftTerm/pull/934) grows history on demand and shrinks the ring when history is cleared. |
+| [Row release](../patches/swiftterm-release-trimmed-history.patch) | [#933](https://github.com/migueldeicaza/SwiftTerm/pull/933) releases trimmed rows and updates image counts even when ring capacity stays fixed. |
+| [Numeric links](../patches/swiftterm-link-compatibility.patch) | Therm2 treats targets such as `vscode:123` as URLs even if a matching file exists. `TerminalPane.pointerShowsHand` handles OSC 22 cursor precedence separately. |
+| [Page keys](../patches/swiftterm-page-keys.patch) | Therm2 sends Page Up and Page Down to the program. Shift with those keys scrolls locally in legacy mode. |
+| [Keyboard routing](../patches/swiftterm-keyboard-routing.patch) | The router identifies Escape, Return, Tab and Backspace by key code and retains press identity for Kitty releases. [#918](https://github.com/migueldeicaza/SwiftTerm/pull/918) covers Shift-Tab and [#935](https://github.com/migueldeicaza/SwiftTerm/pull/935) covers Escape event encoding. Neither covers the full router patch. |
+
+Limited mode keeps 0–1,000,000 lines above the visible screen. The default is
+1,000. Changes apply to existing panes, and reducing the limit discards the
+oldest excess lines.
 
 Local links, including OSC 8 targets, resolve against the pane's current shell directory,
 independently of the new-session directory preference. Existing absolute paths take

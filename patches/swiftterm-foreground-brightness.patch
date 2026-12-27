@@ -1,8 +1,8 @@
 diff --git a/Sources/SwiftTerm/Apple/AppleTerminalView.swift b/Sources/SwiftTerm/Apple/AppleTerminalView.swift
-index e6286ec..a3e076b 100644
+index 9160774b..5ed5b96b 100644
 --- a/Sources/SwiftTerm/Apple/AppleTerminalView.swift
 +++ b/Sources/SwiftTerm/Apple/AppleTerminalView.swift
-@@ -605,6 +605,7 @@ struct FrameViewState: Sendable {
+@@ -579,6 +579,7 @@ struct FrameViewState: Sendable {
      let useBrightColors: Bool
      let collapseBrightColorsToBase: Bool
      let minimumContrastRatio: CGFloat
@@ -10,7 +10,7 @@ index e6286ec..a3e076b 100644
      let translucentCellBackgrounds: Bool
      let bidiHostPolicy: BidiHostPolicy
      let glyphFallbackProvider: (any TerminalGlyphFallbackProvider)?
-@@ -652,6 +653,11 @@ struct FrameViewState: Sendable {
+@@ -626,6 +627,11 @@ struct FrameViewState: Sendable {
          useBrightColors = view.useBrightColors
          collapseBrightColorsToBase = view.collapseBrightColorsToBase
          minimumContrastRatio = view.minimumContrastRatio
@@ -22,7 +22,7 @@ index e6286ec..a3e076b 100644
  #if os(macOS)
          translucentCellBackgrounds = view.translucentCellBackgrounds
  #else
-@@ -748,6 +754,7 @@ struct SnapshotRenderContext {
+@@ -722,6 +728,7 @@ struct SnapshotRenderContext {
      let useBrightColors: Bool
      let collapseBrightColorsToBase: Bool
      let minimumContrastRatio: CGFloat
@@ -30,7 +30,7 @@ index e6286ec..a3e076b 100644
      /// The alpha explicit cell backgrounds are drawn with, or nil when they
      /// stay opaque. Set when `translucentCellBackgrounds` is on and the
      /// default background is translucent; it is the default background's own
-@@ -828,11 +835,11 @@ struct SnapshotRenderContext {
+@@ -802,11 +809,11 @@ struct SnapshotRenderContext {
          effectiveForegroundColor = nativeColors.effectiveForegroundColor
          effectiveBackgroundColor = nativeColors.effectiveBackgroundColor
          selectedTextBackgroundColor = nativeColors.selectedTextBackgroundColor
@@ -44,7 +44,7 @@ index e6286ec..a3e076b 100644
          ansiColors = nativeColors.ansiColors
          selection = SnapshotSelectionResolver(style: style, cols: cols)
          textBlinkVisible = style.textBlinkVisible
-@@ -844,6 +851,7 @@ struct SnapshotRenderContext {
+@@ -818,6 +825,7 @@ struct SnapshotRenderContext {
          useBrightColors = viewState.useBrightColors
          collapseBrightColorsToBase = viewState.collapseBrightColorsToBase
          minimumContrastRatio = viewState.minimumContrastRatio
@@ -52,7 +52,7 @@ index e6286ec..a3e076b 100644
          let defaultBackgroundAlpha = effectiveBackgroundColor.cgColor.alpha
          if viewState.translucentCellBackgrounds && defaultBackgroundAlpha < 1 {
              translucentCellBackgroundAlpha = defaultBackgroundAlpha
-@@ -890,6 +898,7 @@ struct SnapshotRenderContext {
+@@ -863,6 +871,7 @@ struct SnapshotRenderContext {
          identityHasher.combine(useBrightColors)
          identityHasher.combine(collapseBrightColorsToBase)
          identityHasher.combine(minimumContrastRatio)
@@ -60,7 +60,7 @@ index e6286ec..a3e076b 100644
          identityHasher.combine(translucentCellBackgroundAlpha)
          identity = UInt64(bitPattern: Int64(identityHasher.finalize()))
      }
-@@ -2987,6 +2996,9 @@ extension TerminalView {
+@@ -2867,6 +2876,9 @@ extension TerminalView {
          if flags.contains (.dim) {
              fgColor = fgColor.dimmedColor (towards: bgColor)
          }
@@ -71,12 +71,12 @@ index e6286ec..a3e076b 100644
          var nsattr: [NSAttributedString.Key:Any] = [
              .font: tf,
 diff --git a/Sources/SwiftTerm/Apple/ColorContrast+Apple.swift b/Sources/SwiftTerm/Apple/ColorContrast+Apple.swift
-index 27432bc..690f910 100644
+index 27432bc0..690f9106 100644
 --- a/Sources/SwiftTerm/Apple/ColorContrast+Apple.swift
 +++ b/Sources/SwiftTerm/Apple/ColorContrast+Apple.swift
 @@ -19,6 +19,13 @@ import UIKit
  let SwiftTermShapeColorKey = NSAttributedString.Key("SwiftTermShapeColor")
- 
+
  extension TTColor {
 +    func withBrightness(_ factor: CGFloat) -> TTColor {
 +        guard factor < 1, let (rgb, alpha) = contrastComponents else { return self }
@@ -89,10 +89,10 @@ index 27432bc..690f910 100644
      func withContrast(atLeast minimumRatio: CGFloat, against background: TTColor) -> TTColor {
          guard minimumRatio > 1,
 diff --git a/Sources/SwiftTerm/Apple/ExternalRenderOwner.swift b/Sources/SwiftTerm/Apple/ExternalRenderOwner.swift
-index 5dca5e0..2b9d67a 100644
+index 8aed1ba1..5a33bf4b 100644
 --- a/Sources/SwiftTerm/Apple/ExternalRenderOwner.swift
 +++ b/Sources/SwiftTerm/Apple/ExternalRenderOwner.swift
-@@ -175,6 +175,7 @@ extension FrameViewState {
+@@ -173,6 +173,7 @@ extension FrameViewState {
          useBrightColors = view.useBrightColors
          collapseBrightColorsToBase = view.collapseBrightColorsToBase
          minimumContrastRatio = view.minimumContrastRatio
@@ -101,7 +101,7 @@ index 5dca5e0..2b9d67a 100644
          glyphFallbackProvider = view.glyphFallbackProvider
      }
 diff --git a/Sources/SwiftTerm/Apple/SnapshotTextBuilder.swift b/Sources/SwiftTerm/Apple/SnapshotTextBuilder.swift
-index ed6070e..ce7493f 100644
+index ec081850..1e8ef6ef 100644
 --- a/Sources/SwiftTerm/Apple/SnapshotTextBuilder.swift
 +++ b/Sources/SwiftTerm/Apple/SnapshotTextBuilder.swift
 @@ -125,6 +125,8 @@ final class SnapshotTextBuilder {
@@ -110,10 +110,10 @@ index ed6070e..ce7493f 100644
      private var contrastRatio: CGFloat = 1
 +    private var brightness: CGFloat = 1
 +    private var brightnessColors: [PlainColorKey: (adjusted: PlainColor, input: PlainColor)] = [:]
- 
+
      private struct FallbackFontKey: Hashable {
          let baseFont: ObjectIdentifier
-@@ -368,9 +370,9 @@ final class SnapshotTextBuilder {
+@@ -366,9 +368,9 @@ final class SnapshotTextBuilder {
              // still applies to it, as it does to any other color.
              foregroundColor = linkColor
          }
@@ -126,7 +126,7 @@ index ed6070e..ce7493f 100644
          // SwiftTerm owns cell placement. A BiDi layout is already in visual
          // order, and rows on the legacy and explicit-LTR paths must keep
          // logical cell order, so CoreText must not reorder anything. Every row
-@@ -394,6 +396,7 @@ final class SnapshotTextBuilder {
+@@ -392,6 +394,7 @@ final class SnapshotTextBuilder {
          if flags.contains(.underline) {
              let color = attribute.underlineColor.map {
                  mapColor(color: $0, isFg: true, isBold: false, context: context)
@@ -134,7 +134,7 @@ index ed6070e..ce7493f 100644
              } ?? foregroundColor
              let variant = attribute.underlineStyle == .none ? UnderlineStyle.single : attribute.underlineStyle
              result[.underlineColor] = color
-@@ -917,8 +920,8 @@ final class SnapshotTextBuilder {
+@@ -915,8 +918,8 @@ final class SnapshotTextBuilder {
              foregroundColor = .color(dimmedColor(foregroundColor, towards: backgroundColor,
                                                   context: context))
          }
@@ -145,19 +145,20 @@ index ed6070e..ce7493f 100644
          var style = PlainRunStyle(fontIndex: fontIndex,
                                    foreground: foregroundColor,
                                    shapeColor: shapeColor,
-@@ -930,7 +933,7 @@ final class SnapshotTextBuilder {
+@@ -928,7 +931,8 @@ final class SnapshotTextBuilder {
          }
          if flags.contains(.underline) {
              let color = attribute.underlineColor.map {
 -                plainColor($0, isFg: true, isBold: false, context: context)
-+                brightnessColor(plainColor($0, isFg: true, isBold: false, context: context), context: context)
++                let underlineColor = plainColor($0, isFg: true, isBold: false, context: context)
++                return brightnessColor(underlineColor, context: context)
              } ?? foregroundColor
              let variant = attribute.underlineStyle == .none ? UnderlineStyle.single : attribute.underlineStyle
              style.underline = PlainUnderline(color: color,
-@@ -984,6 +987,21 @@ final class SnapshotTextBuilder {
+@@ -982,6 +986,21 @@ final class SnapshotTextBuilder {
          }
      }
- 
+
 +    private func brightnessColor(_ color: PlainColor, context: SnapshotRenderContext) -> PlainColor {
 +        let factor = context.foregroundBrightness
 +        guard factor < 1 else { return color }
@@ -177,13 +178,13 @@ index ed6070e..ce7493f 100644
                                context: SnapshotRenderContext) -> TTColor
      {
 diff --git a/Sources/SwiftTerm/Mac/MacTerminalView.swift b/Sources/SwiftTerm/Mac/MacTerminalView.swift
-index ee16c9e..dd50ce9 100644
+index 99b4c613..8c90fd10 100644
 --- a/Sources/SwiftTerm/Mac/MacTerminalView.swift
 +++ b/Sources/SwiftTerm/Mac/MacTerminalView.swift
-@@ -1550,6 +1550,16 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
+@@ -1513,6 +1513,16 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
          }
      }
- 
+
 +    /// Multiplies rendered foreground RGB without changing any cell backgrounds.
 +    /// Includes ANSI and truecolor text; 1 preserves the program's colors.
 +    public var foregroundBrightness: CGFloat = 1 {
@@ -197,14 +198,54 @@ index ee16c9e..dd50ce9 100644
      /// The least contrast, as a WCAG ratio from 1 to 21, that text keeps against its background. Text whose colors
      /// fall below it, such as colors a program picked for a background of the other brightness, is darkened or
      /// lightened just enough to reach it. Powerline separators, box drawing, and block elements keep their colors.
+diff --git a/Tests/SwiftTermTests/BrightColorPolicyTests.swift b/Tests/SwiftTermTests/BrightColorPolicyTests.swift
+index d61b4ea4..b7697cbc 100644
+--- a/Tests/SwiftTermTests/BrightColorPolicyTests.swift
++++ b/Tests/SwiftTermTests/BrightColorPolicyTests.swift
+@@ -107,6 +107,35 @@ struct BrightColorPolicyTests {
+         #expect((caret[.underlineColor] as? NSColor) == expected)
+     }
+
++    @Test func foregroundBrightnessPreservesTheExplicitUnderlinePaletteIndex() throws {
++        let view = makeView()
++        view.feed(text: "\u{1b}[1;4;37;44;58;5;1mX")
++        let original = try renderedAttributes(view)
++        let originalForeground = try #require(original[.foregroundColor] as? NSColor)
++        let originalUnderline = try #require(original[.underlineColor] as? NSColor)
++        let originalBackground = try #require(original[.backgroundColor] as? NSColor)
++
++        view.foregroundBrightness = 0.5
++        let dimmed = try renderedAttributes(view)
++        #expect((dimmed[.foregroundColor] as? NSColor) == originalForeground.withBrightness(0.5))
++        #expect((dimmed[.underlineColor] as? NSColor) == originalUnderline.withBrightness(0.5))
++        #expect((dimmed[.backgroundColor] as? NSColor) == originalBackground)
++
++        let frame = snapshot(view)
++        let context = SnapshotRenderContext(viewState: FrameViewState(view: view), snapshot: frame)
++        let row = try #require(frame.rows.first)
++        let plain = try #require(view.textBuilder.plainRow(row: row, absoluteRow: frame.firstRow,
++                                                         context: context))
++        let run = try #require(plain.runs.first)
++        let underline = try #require(run.style.underline)
++        #expect(view.textBuilder.platformColor(run.style.foreground, context: context)
++                == originalForeground.withBrightness(0.5))
++        #expect(view.textBuilder.platformColor(underline.color, context: context)
++                == originalUnderline.withBrightness(0.5))
++        #expect(view.textBuilder.platformColor(run.style.background, context: context)
++                == originalBackground)
++    }
++
+     @Test func preservingIndexesDoesNotChangeBackgrounds() {
+         let view = makeView()
+         view.useBrightColors = false
 diff --git a/Tests/SwiftTermTests/ColorContrastTests.swift b/Tests/SwiftTermTests/ColorContrastTests.swift
-index 49de1d4..ac94c8b 100644
+index 49de1d4e..ac94c8ba 100644
 --- a/Tests/SwiftTermTests/ColorContrastTests.swift
 +++ b/Tests/SwiftTermTests/ColorContrastTests.swift
 @@ -75,6 +75,21 @@ final class ColorContrastTests {
          #expect(contrast(block.foregroundColor, .white) < 1.1)
      }
- 
+
 +    @MainActor
 +    @Test(arguments: [false, true])
 +    func foregroundBrightnessPreservesMinimumContrast(customBlockGlyphs: Bool) throws {
