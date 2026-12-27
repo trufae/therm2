@@ -77,6 +77,11 @@ final class TerminalPane: LocalProcessTerminalView {
 
     required init?(coder: NSCoder) { fatalError("Use init(directory:)") }
 
+    override func pointerShowsHand(overLink link: String, isExplicit: Bool) -> Bool {
+        // Preserve the application's OSC 22 pointer even over a clickable link.
+        currentMousePointerShape == nil && super.pointerShowsHand(overLink: link, isExplicit: isExplicit)
+    }
+
     override func resolveLocalLink(_ link: String, shellDirectory: URL?) -> TerminalLocalLinkResolution {
         // The PTY's directory also works for shells that do not report OSC 7.
         guard let url = TerminalLink.fileURL(link, directory: currentWorkingDirectory) else { return .blocked }

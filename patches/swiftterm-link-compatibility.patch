@@ -2,14 +2,6 @@ diff --git a/Sources/SwiftTerm/Mac/MacTerminalView.swift b/Sources/SwiftTerm/Mac
 index b7197647..b5f6ed5b 100644
 --- a/Sources/SwiftTerm/Mac/MacTerminalView.swift
 +++ b/Sources/SwiftTerm/Mac/MacTerminalView.swift
-@@ -2269,6 +2269,7 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
-             // linkForClick looks up explicit links only.
-             link = linkForClick(at: hit, hasCommandModifier: command)
-         }
-+        guard currentMousePointerShape == nil else { return cursor }
-         guard let link else {
-             pointerLinkDecision = nil
-             return cursor
 @@ -5390,6 +5391,7 @@ extension TerminalView {
      /// the scheme must not take the link.
      nonisolated static let numericURLSchemes: Set<String> = [

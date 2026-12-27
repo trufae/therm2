@@ -58,7 +58,7 @@ struct LinkTests {
     }
 
     @Test func commandGatedLinkUsesTheHandAndRestoresTheTerminalPointer() throws {
-        let view = TerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        let view = TerminalPane(directory: NSHomeDirectory())
         view.linkHighlightMode = .hoverWithModifier
         view.feed(text: "\u{1b}[?1000h\u{1b}]8;;https://example.com\u{7}link\u{1b}]8;;\u{7}")
         let cell = try #require(view.cellDimension)
